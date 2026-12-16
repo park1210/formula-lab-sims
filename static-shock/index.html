@@ -530,7 +530,8 @@
   function drawSpark(){
     if (S.flash <= 0.02) return;
     const fx = fingertipX();
-    const x0 = fx, x1 = knobX - knobR * 0.9, y0 = knobY;
+    // 닿아 있을 때도 아크가 보이도록 시작점을 손끝보다 조금 뒤로 잡는다
+    const x0 = Math.min(fx, knobX - knobR * 1.9), x1 = knobX - knobR * 0.95, y0 = knobY;
     const a = Math.min(1, S.flash);
     ctx.save();
     ctx.shadowColor = 'rgba(147,197,253,' + a.toFixed(2) + ')';
@@ -573,7 +574,7 @@
     if (S.flash > 0.06) return;
     if (S.V < 1200) return;
     if (S.gap > critGap()) return;
-    const x0 = fingertipX(), x1 = knobX - knobR * 0.9, y0 = knobY;
+    const x0 = Math.min(fingertipX(), knobX - knobR * 1.9), x1 = knobX - knobR * 0.95, y0 = knobY;
     const strength = Math.min(1, (S.V - 1200) / 4000) * Math.min(1, (critGap() - S.gap) / 0.6 + 0.35);
     ctx.save();
     ctx.shadowColor = 'rgba(191,219,254,.9)';
