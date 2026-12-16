@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>문고리를 잡을 때 왜 찌릿할까? | 방구석 정전기 실험실</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+    background:#eef2f7;color:#0f172a;overflow:hidden;
+  }
+  .app{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:7px;padding:11px clamp(10px,2.6vw,20px);max-width:1040px;margin:0 auto}
+  .top{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-height:24px}
+  .tag{font-size:10px;font-weight:800;letter-spacing:.14em;color:#7c3aed;background:#ede9fe;padding:3px 7px;border-radius:999px;white-space:nowrap}
+  h1{font-size:clamp(15px,2.3vw,20px);margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+  .top .goal{margin-left:auto;font-size:11.5px;color:#64748b;font-weight:600;white-space:nowrap}
+  .goal b{color:#0f172a}
+
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:15px;padding:8px 12px;box-shadow:0 5px 16px rgba(15,23,42,.05)}
+  .mat{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .mat::-webkit-scrollbar{display:none}
+  .mat .lb{font-size:11px;font-weight:800;color:#475569;white-space:nowrap;flex:none}
+  .chip2{
+    font-family:inherit;font-size:11.5px;font-weight:700;color:#334155;background:#fff;border:1.4px solid #cbd5e1;
+    border-radius:999px;padding:5px 10px;cursor:pointer;white-space:nowrap;transition:all .16s;flex:none;
+  }
+  .chip2:hover{border-color:#94a3b8}
+  .chip2.on{background:#6d28d9;border-color:#6d28d9;color:#fff;box-shadow:0 4px 10px rgba(109,40,217,.28)}
+
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:13px;align-items:center}
+  .ctl{min-width:0}
+  .ctl-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+  .ctl-head span{font-size:11px;font-weight:800;color:#475569;white-space:nowrap}
+  .ctl-head b{font-size:12px;font-weight:800;color:#6d28d9;font-variant-numeric:tabular-nums;white-space:nowrap}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:19px;background:transparent;margin:0;display:block;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:#e2e8f0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #7c3aed;margin-top:-5px;box-shadow:0 2px 6px rgba(124,58,237,.3)}
+  input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:#e2e8f0}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #7c3aed}
+  #gapRange{direction:rtl}
+  .ticks{display:flex;justify-content:space-between;font-size:9.5px;color:#94a3b8;font-weight:600}
+  .rubBtn{font-family:inherit;font-size:12px;font-weight:800;color:#6d28d9;background:#f5f3ff;border:1.4px solid #ddd6fe;border-radius:10px;padding:8px 10px;cursor:pointer;white-space:nowrap}
+  .rubBtn:hover{background:#ede9fe}
+  .rubBtn:active{transform:translateY(1px)}
+
+  .stage{position:relative;flex:1;min-height:150px;border-radius:17px;overflow:hidden;background:#0d1117;border:1px solid #1f2937;box-shadow:0 12px 28px rgba(15,23,42,.22)}
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  .hud{position:absolute;inset:0;pointer-events:none;padding:9px;display:flex;flex-direction:column;justify-content:space-between}
+  .hud-row{display:flex;justify-content:space-between;align-items:flex-start;gap:7px}
+  .hud-row.bottom{align-items:flex-end}
+
+  .volt{background:rgba(255,255,255,.94);border-radius:12px;padding:6px 11px 7px;box-shadow:0 6px 16px rgba(2,6,23,.3);min-width:118px}
+  .volt .cap{font-size:9.5px;font-weight:800;letter-spacing:.1em;color:#7c3aed}
+  .volt .num{font-size:20px;font-weight:800;letter-spacing:-.03em;color:#0f172a;line-height:1.15;font-variant-numeric:tabular-nums}
+  .volt .num small{font-size:11px;font-weight:800;color:#64748b;margin-left:2px}
+  .volt .st{font-size:10px;font-weight:800;color:#0f766e}
+  .volt .st.warn{color:#b45309}
+  .volt .st.bad{color:#dc2626}
+
+  .chip{font-size:10.5px;font-weight:700;color:#e2e8f0;background:rgba(15,23,42,.62);border:1px solid rgba(148,163,184,.28);border-radius:10px;padding:5px 9px;line-height:1.45;white-space:nowrap;backdrop-filter:blur(6px)}
+  .chip b{color:#c4b5fd}
+  .verdict{font-size:11px;font-weight:800;color:#0f172a;background:rgba(255,255,255,.94);border-radius:10px;padding:6px 10px;box-shadow:0 6px 16px rgba(2,6,23,.25);max-width:calc(100% - 8px);line-height:1.4}
+  .verdict.good{background:#dcfce7;color:#14532d}
+  .verdict.warn{background:#fef3c7;color:#78350f}
+  .verdict.bad{background:#fee2e2;color:#7f1d1d}
+
+  .foot{display:flex;flex-direction:column;gap:4px}
+  .gauge{position:relative;height:9px;border-radius:99px;background:#dfe6ef;overflow:hidden}
+  .gauge i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#22c55e,#eab308 45%,#ef4444);transition:width .1s linear}
+  .gmark{position:absolute;top:0;bottom:0;width:1.5px;background:rgba(15,23,42,.35)}
+  .foot-txt{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;font-weight:700;color:#64748b}
+  .foot-txt b{color:#0f172a;font-variant-numeric:tabular-nums}
+  .foot-txt .sp{color:#94a3b8}
+
+  @media (max-width:620px){
+    .row3{grid-template-columns:1fr;gap:2px}
+    .rubBtn{width:100%;margin-top:2px}
+    .top .goal{display:none}
+    .volt .num{font-size:18px}
+    .foot-txt .long{display:none}
+  }
+  @media (max-height:420px){
+    .ticks{display:none}
+    .card{padding:6px 10px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <span class="tag">STATIC LAB</span>
+    <h1>문고리를 잡을 때 왜 찌릿할까?</h1>
+    <span class="goal">대전열 · 습도 · 손끝 간격</span>
+  </header>
+
+  <section class="card mat" id="matRow">
+    <span class="lb">① 소재 조합</span>
+    <!-- 조합 버튼은 스크립트가 채웁니다 -->
+  </section>
+
+  <section class="card row3">
+    <div class="ctl">
+      <div class="ctl-head"><span>② 실내 습도</span><b id="hOut">30%</b></div>
+      <input id="hRange" type="range" min="15" max="70" step="1" value="30" aria-label="실내 습도" />
+      <div class="ticks"><span>15% 바싹</span><span>70% 축축</span></div>
+    </div>
+    <div class="ctl">
+      <div class="ctl-head"><span>③ 옷 문지른 횟수</span><b id="sOut">3회</b></div>
+      <input id="sRange" type="range" min="0" max="10" step="1" value="3" aria-label="옷 문지른 횟수" />
+      <div class="ticks"><span>0회</span><span>10회</span></div>
+    </div>
+    <div class="ctl">
+      <div class="ctl-head"><span>④ 손끝 ↔ 문고리</span><b id="gOut">3.5 cm</b></div>
+      <input id="gapRange" type="range" min="0" max="5" step="0.1" value="3.5" aria-label="손끝과 문고리 사이 거리" />
+      <div class="ticks"><span>5 cm 멀리</span><span>0 닿음</span></div>
+    </div>
+    <button class="rubBtn" id="rubBtn" type="button">✋ 한 번 더</button>
+  </section>
+
+  <section class="stage">
+    <canvas id="cv"></canvas>
+    <div class="hud">
+      <div class="hud-row">
+        <div class="volt">
+          <div class="cap">몸에 쌓인 전압</div>
+          <div class="num"><span id="vNum">0</span><small>V</small></div>
+          <div class="st" id="vSt">정전기 거의 없음</div>
+        </div>
+        <div class="chip"><b id="hudMat">울 + 폴리에스터</b><br /><span id="hudHum">습도 30% · 문질러서 충전 중</span></div>
+      </div>
+      <div class="hud-row bottom">
+        <div class="verdict" id="verdict">손끝을 문고리 쪽으로 끌어 보세요</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="gauge">
+      <i id="gaugeFill"></i>
+      <div class="gmark" style="left:25%"></div>
+      <div class="gmark" style="left:37.5%"></div>
+    </div>
+    <div class="foot-txt">
+      <span><b id="fMat">울 + 폴리에스터</b></span>
+      <span class="long">3,000 V부터 따끔 · 4,500 V부터 불꽃</span>
+      <span>습도 <b id="fHum">30</b>% · 마찰 <b id="fStr">3</b>회</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = function(s){ return document.querySelector(s); };
+  const cv = $('#cv'), ctx = cv.getContext('2d');
+  const hRange = $('#hRange'), sRange = $('#sRange'), gapRange = $('#gapRange'), rubBtn = $('#rubBtn');
+  const hOut = $('#hOut'), sOut = $('#sOut'), gOut = $('#gOut');
+  const vNum = $('#vNum'), vSt = $('#vSt'), hudMat = $('#hudMat'), hudHum = $('#hudHum');
+  const verdictEl = $('#verdict'), gaugeFill = $('#gaugeFill');
+  const fMat = $('#fMat'), fHum = $('#fHum'), fStr = $('#fStr'), matRow = $('#matRow');
+
+  /* 대전열 순서: (+)유리-머리카락-나일론-울-비단-종이-면-아크릴-폴리에스터-PVC-테프론(-) */
+  const COMBOS = [
+    { id:'cc', a:'면', b:'면', name:'면 + 면', vmax:900, c1:'#e2e8f0', c2:'#cbd5e1',
+      note:'같은 재료끼리는 전자가 잘 옮겨가지 않아요' },
+    { id:'wc', a:'울', b:'면', name:'울 + 면', vmax:3500, c1:'#fcd34d', c2:'#f59e0b',
+      note:'대전열에서 제법 떨어진 조합, 따끔할 정도' },
+    { id:'nw', a:'나일론', b:'울', name:'나일론 + 울', vmax:4800, c1:'#93c5fd', c2:'#60a5fa',
+      note:'겨울 점퍼 안감에서 흔히 나오는 조합' },
+    { id:'wp', a:'울', b:'폴리에스터', name:'울 + 폴리에스터', vmax:11000, c1:'#fca5a5', c2:'#ef4444',
+      note:'대전열 양 끝에 가까운 최악의 궁합' },
+    { id:'na', a:'나일론', b:'아크릴', name:'나일론 + 아크릴', vmax:7500, c1:'#a7f3d0', c2:'#34d399',
+      note:'목도리와 패딩 안감, 겨울 단골 조합' },
+    { id:'pa', a:'폴리에스터', b:'아크릴', name:'폴리에스터 + 아크릴', vmax:2600, c1:'#c4b5fd', c2:'#a78bfa',
+      note:'대전열에서 이웃이라 전하 차이가 작아요' }
+  ];
+
+  const S = {
+    combo: COMBOS[3],
+    hum: 30,
+    strokes: 3,
+    q: 0,              // 0~1 충전량
+    V: 0,
+    gap: 3.5,          // cm
+    pending: 3,        // 아직 문지르지 않은 횟수
+    rubT: 0,
+    cool: 0,
+    shake: 0, flash: 0, sparkV: 0,
+    dragging: false,
+    lastSpark: -9
+  };
+
+  let W = 0, H = 0, dpr = 1, knobX = 0, knobY = 0, knobR = 0;
+  let electrons = [], molecules = [], sparks = [], steals = [];
+  let tNow = 0;
+
+  /* ---------- 소재 버튼 ---------- */
+  COMBOS.forEach(function(c){
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip2' + (c.id === S.combo.id ? ' on' : '');
+    b.textContent = c.name;
+    b.dataset.id = c.id;
+    b.addEventListener('click', function(){
+      S.combo = c;
+      Array.prototype.forEach.call(matRow.querySelectorAll('.chip2'), function(x){
+        x.classList.toggle('on', x.dataset.id === c.id);
+      });
+      fMat.textContent = c.name;
+      hudMat.textContent = c.name;
+      syncUI();
+    });
+    matRow.appendChild(b);
+  });
+
+  /* ---------- 화면 ---------- */
+  function layout(){
+    const r = cv.getBoundingClientRect();
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = Math.max(1, r.width); H = Math.max(1, r.height);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    knobR = Math.min(W, H) * 0.072;
+    knobX = W - Math.max(knobR * 2.1, W * 0.11);
+    knobY = H * 0.50;
+    seedMolecules();
+  }
+
+  function seedMolecules(){
+    const n = Math.max(5, Math.round(4 + (S.hum - 15) / 55 * 22));
+    molecules = [];
+    for (let i = 0; i < n; i++) molecules.push(newMolecule(true));
+    electrons = [];
+    for (let i = 0; i < 26; i++){
+      electrons.push({
+        a: Math.random() * Math.PI * 2,
+        r: 0.5 + Math.random() * 0.5,
+        jx: (Math.random() - 0.5) * 2,
+        jy: (Math.random() - 0.5) * 2,
+        ph: Math.random() * 6.28,
+        sp: 0.6 + Math.random() * 1.4
+      });
+    }
+  }
+
+  function newMolecule(anywhere){
+    return {
+      x: Math.random() * W,
+      y: anywhere ? Math.random() * H * 0.9 : H * (0.55 + Math.random() * 0.45),
+      vx: (Math.random() - 0.5) * 8,
+      vy: -4 - Math.random() * 7,
+      ph: Math.random() * 6.28
+    };
+  }
+
+  /* ---------- 물리 ---------- */
+  function gainFactor(){
+    return 1 - ((S.hum - 15) / 55) * 0.55;
+  }
+  function leakRate(){
+    const k = (S.hum - 15) / 55;
+    return 0.02 + Math.pow(k, 1.5) * 0.42;
+  }
+  function critGap(){ return 5 * Math.min(1, S.V / 14000); }
+
+  function applyStroke(){
+    S.q = Math.min(1, S.q + 0.19 * (1 - S.q) * gainFactor());
+  }
+
+  function step(dt){
+    tNow += dt;
+    // 문지르기 큐
+    S.rubT -= dt;
+    if (S.pending > 0 && S.rubT <= 0){
+      applyStroke();
+      S.pending--;
+      S.rubT = 0.13;
+    }
+
+    // 습기에 의한 누설
+    const before = S.q;
+    S.q = Math.max(0, S.q - leakRate() * S.q * dt);
+    if (before - S.q > 0.0025 && Math.random() < 0.55){
+      const fx = fingertipX();
+      steals.push({
+        x: fx - 10 - Math.random() * 60,
+        y: knobY + (Math.random() - 0.5) * H * 0.16,
+        tx: 0, ty: 0, life: 0.9, max: 0.9
+      });
+      const m = molecules[(Math.random() * molecules.length) | 0];
+      if (m){ steals[steals.length - 1].tx = m.x; steals[steals.length - 1].ty = m.y; }
+    }
+    S.V = S.q * S.combo.vmax;
+
+    // 방전 판정
+    S.cool = Math.max(0, S.cool - dt);
+    if (S.V > 1200 && S.gap <= critGap() && S.cool <= 0) spark();
+
+    // 입자
+    molecules.forEach(function(m){
+      m.x += m.vx * dt; m.y += m.vy * dt; m.ph += dt;
+      if (m.y < -20 || m.x < -30 || m.x > W + 30){ Object.assign(m, newMolecule(false)); m.x = Math.random() * W; }
+    });
+    steals.forEach(function(s){
+      s.life -= dt;
+      s.x += (s.tx - s.x) * Math.min(1, dt * 4.2);
+      s.y += (s.ty - s.y) * Math.min(1, dt * 4.2);
+    });
+    steals = steals.filter(function(s){ return s.life > 0; });
+    sparks.forEach(function(s){ s.life -= dt; });
+    sparks = sparks.filter(function(s){ return s.life > 0; });
+
+    S.shake *= Math.pow(0.02, dt);
+    S.flash *= Math.pow(0.008, dt);
+  }
+
+  function spark(){
+    const v = S.V;
+    S.sparkV = v;
+    S.lastSpark = tNow;
+    S.q *= 0.07;
+    S.V = S.q * S.combo.vmax;
+    S.cool = 0.75;
+    S.shake = 1;
+    S.flash = 1;
+    const fx = fingertipX(), fy = knobY;
+    const n = 14;
+    for (let i = 0; i < n; i++){
+      const a = Math.random() * Math.PI * 2;
+      const sp = (60 + Math.random() * 320) * (W / 700 + 0.6);
+      sparks.push({ x: (fx + knobX) / 2, y: fy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.28 + Math.random() * 0.3, max: 0.5 });
+    }
+  }
+
+  /* ---------- 좌표 ---------- */
+  function maxGapPx(){ return Math.max(knobX - W * 0.06, 1); }
+  function fingertipX(){
+    return knobX - knobR - Math.max(3, W * 0.008) - (S.gap / 5) * maxGapPx();
+  }
+
+  /* ---------- 그리기 ---------- */
+  function rr(x, y, w, h, r){
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawRoom(){
+    const g = ctx.createLinearGradient(0, 0, W * 0.4, H);
+    g.addColorStop(0, '#1b2434');
+    g.addColorStop(1, '#0b1018');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // 바닥
+    const fy = H * 0.86;
+    ctx.fillStyle = '#0a0f16';
+    ctx.fillRect(0, fy, W, H - fy);
+    ctx.strokeStyle = 'rgba(148,163,184,.18)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, fy); ctx.lineTo(W, fy); ctx.stroke();
+
+    // 벽 패널(문 옆 몰딩)
+    ctx.fillStyle = 'rgba(148,163,184,.05)';
+    ctx.fillRect(W * 0.06, H * 0.10, W * 0.02, H * 0.72);
+
+    // 문
+    const dw = Math.max(W * 0.30, knobR * 3.4);
+    const dx = W - dw + W * 0.02;
+    const dy = H * 0.06, dh = H * 0.82;
+    const wg = ctx.createLinearGradient(dx, 0, dx + dw, 0);
+    wg.addColorStop(0, '#3b2f28');
+    wg.addColorStop(0.5, '#4a3a30');
+    wg.addColorStop(1, '#33261f');
+    ctx.fillStyle = wg;
+    rr(dx, dy, dw, dh, 4);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // 문 패널
+    ctx.strokeStyle = 'rgba(0,0,0,.32)';
+    ctx.lineWidth = 2;
+    rr(dx + dw * 0.16, dy + dh * 0.10, dw * 0.62, dh * 0.34, 4); ctx.stroke();
+    rr(dx + dw * 0.16, dy + dh * 0.54, dw * 0.62, dh * 0.34, 4); ctx.stroke();
+
+    // 문고리
+    const kg = ctx.createRadialGradient(knobX - knobR * 0.35, knobY - knobR * 0.4, knobR * 0.1, knobX, knobY, knobR);
+    kg.addColorStop(0, '#fef3c7');
+    kg.addColorStop(0.45, '#d4a72c');
+    kg.addColorStop(1, '#8a6a12');
+    ctx.fillStyle = kg;
+    ctx.beginPath(); ctx.arc(knobX, knobY, knobR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.beginPath(); ctx.arc(knobX - knobR * 0.3, knobY - knobR * 0.35, knobR * 0.22, 0, Math.PI * 2); ctx.fill();
+
+    // 따뜻한 조명
+    const lg = ctx.createRadialGradient(W * 0.22, H * 0.06, 0, W * 0.22, H * 0.06, H * 0.75);
+    lg.addColorStop(0, 'rgba(253,224,71,.13)');
+    lg.addColorStop(1, 'rgba(253,224,71,0)');
+    ctx.fillStyle = lg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawMolecules(){
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const fs = Math.max(8, Math.min(11.5, W * 0.022));
+    molecules.forEach(function(m){
+      const a = 0.16 + 0.30 * ((S.hum - 15) / 55);
+      ctx.fillStyle = 'rgba(125,211,252,' + a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(m.x + Math.sin(m.ph) * 3, m.y + Math.cos(m.ph * 1.3) * 3, fs * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(224,242,254,' + (a * 1.5).toFixed(3) + ')';
+      ctx.font = '700 ' + fs.toFixed(1) + 'px "Pretendard Variable",Pretendard,sans-serif';
+      ctx.fillText('H₂O', m.x + Math.sin(m.ph) * 3, m.y + Math.cos(m.ph * 1.3) * 3);
+    });
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'start';
+  }
+
+  function drawSteals(){
+    steals.forEach(function(s){
+      const a = Math.max(0, s.life / s.max);
+      ctx.fillStyle = 'rgba(147,197,253,' + (a * 0.9).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(s.x, s.y, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(15,23,42,' + (a * 0.9).toFixed(3) + ')';
+      ctx.font = '800 8px "Pretendard Variable",Pretendard,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('−', s.x, s.y + 2.6);
+      ctx.textAlign = 'start';
+    });
+  }
+
+  function drawArm(){
+    const fx = fingertipX();
+    const cy = knobY;
+    const armH = Math.max(26, Math.min(H * 0.15, 64));
+    const sleeveEnd = fx - armH * 0.62;
+    // 손(피부)
+    const handW = armH * 0.66;
+    const skin = '#f6c89b';
+    // 소매
+    const sg = ctx.createLinearGradient(0, cy - armH / 2, 0, cy + armH / 2);
+    sg.addColorStop(0, S.combo.c1);
+    sg.addColorStop(1, S.combo.c2);
+    ctx.fillStyle = sg;
+    rr(-10, cy - armH / 2, sleeveEnd + 10, armH, armH * 0.34);
+    ctx.fill();
+    // 소매 짜임 결
+    ctx.strokeStyle = 'rgba(15,23,42,.13)';
+    ctx.lineWidth = 1;
+    for (let x = -6; x < sleeveEnd; x += Math.max(6, armH * 0.20)){
+      ctx.beginPath(); ctx.moveTo(x, cy - armH / 2 + 3); ctx.lineTo(x, cy + armH / 2 - 3); ctx.stroke();
+    }
+    // 소매 끝 리브
+    ctx.fillStyle = 'rgba(15,23,42,.14)';
+    ctx.fillRect(sleeveEnd - armH * 0.14, cy - armH / 2, armH * 0.14, armH);
+    // 손
+    ctx.fillStyle = skin;
+    rr(sleeveEnd, cy - handW * 0.46, handW, handW * 0.92, handW * 0.3);
+    ctx.fill();
+    // 검지 손가락
+    const fingerH = handW * 0.30;
+    ctx.fillStyle = skin;
+    rr(sleeveEnd + handW * 0.52, cy - fingerH * 0.62, Math.max(6, fx - (sleeveEnd + handW * 0.52)), fingerH * 1.24, fingerH * 0.6);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,72,40,.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 간격 표시
+    ctx.strokeStyle = 'rgba(148,163,184,.5)';
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(fx, cy - armH * 1.05);
+    ctx.lineTo(knobX - knobR, cy - armH * 1.05);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(203,213,225,.75)';
+    ctx.font = '700 ' + Math.max(9, Math.min(11.5, W * 0.02)).toFixed(1) + 'px "Pretendard Variable",Pretendard,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(S.gap.toFixed(1) + ' cm', (fx + knobX - knobR) / 2, cy - armH * 1.16);
+    ctx.textAlign = 'start';
+  }
+
+  function drawElectrons(){
+    const n = Math.round(S.q * 26);
+    const fx = fingertipX();
+    const armH = Math.max(26, Math.min(H * 0.15, 64));
+    const cy = knobY;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < n; i++){
+      const e = electrons[i];
+      const ang = e.a + Math.sin(tNow * 2 + e.ph) * 0.5;
+      const rad = armH * 0.55 * e.r;
+      const cx = fx - armH * 1.2 + Math.cos(ang) * rad * 1.6 + e.jx * 4;
+      const yy = cy + Math.sin(ang) * rad + e.jy * 3 + Math.sin(tNow * 3 + e.ph) * 2;
+      const a = 0.55 + 0.45 * Math.sin(tNow * 3 + e.ph);
+      ctx.fillStyle = 'rgba(56,189,248,' + (0.20 + 0.25 * a).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(cx, yy, 7.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(224,242,254,' + (0.6 + 0.4 * a).toFixed(3) + ')';
+      ctx.font = '800 10px "Pretendard Variable",Pretendard,sans-serif';
+      ctx.fillText('−', cx, yy + 1);
+    }
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'start';
+  }
+
+  function drawSpark(){
+    if (S.flash <= 0.02) return;
+    const fx = fingertipX();
+    const x0 = fx, x1 = knobX - knobR * 0.9, y0 = knobY;
+    const a = Math.min(1, S.flash);
+    ctx.save();
+    ctx.shadowColor = 'rgba(147,197,253,' + a.toFixed(2) + ')';
+    ctx.shadowBlur = 22 * a;
+    // 지그재그 아크
+    for (let pass = 0; pass < 2; pass++){
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      const segs = 5;
+      for (let i = 1; i <= segs; i++){
+        const t = i / segs;
+        const px = x0 + (x1 - x0) * t;
+        const py = y0 + (i === segs ? 0 : (Math.random() - 0.5) * Y_JITTER());
+        ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = pass === 0 ? 'rgba(191,219,254,' + (a * 0.95).toFixed(2) + ')' : 'rgba(255,255,255,' + a.toFixed(2) + ')';
+      ctx.lineWidth = pass === 0 ? 3.4 : 1.5;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+    // 빛 번짐
+    const rg = ctx.createRadialGradient((x0 + x1) / 2, y0, 0, (x0 + x1) / 2, y0, W * 0.16);
+    rg.addColorStop(0, 'rgba(224,242,254,' + (a * 0.55).toFixed(2) + ')');
+    rg.addColorStop(1, 'rgba(125,211,252,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc((x0 + x1) / 2, y0, W * 0.16, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 찌릿! 글자
+    const fs = Math.max(15, Math.min(26, W * 0.045)) * (0.8 + a * 0.4);
+    ctx.font = '800 ' + fs.toFixed(1) + 'px "Pretendard Variable",Pretendard,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, a * 1.3).toFixed(2) + ')';
+    ctx.fillText('찌릿!', (x0 + x1) / 2, y0 - W * 0.055);
+    ctx.textAlign = 'start';
+  }
+
+  function Y_JITTER(){ return Math.max(8, W * 0.035); }
+
+  function drawSparks(){
+    sparks.forEach(function(s){
+      const a = Math.max(0, s.life / s.max);
+      ctx.fillStyle = 'rgba(224,242,254,' + a.toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(s.x, s.y, 2.4 * a + 0.6, 0, Math.PI * 2); ctx.fill();
+      s.x += s.vx * 0.016; s.y += s.vy * 0.016; s.vy += 9;
+    });
+  }
+
+  function draw(){
+    ctx.save();
+    if (S.shake > 0.02){
+      const m = S.shake * 6;
+      ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+    }
+    drawRoom();
+    drawMolecules();
+    drawArm();
+    drawElectrons();
+    drawSteals();
+    drawSpark();
+    drawSparks();
+    ctx.restore();
+  }
+
+  /* ---------- UI ---------- */
+  function levelOf(V){
+    if (V < 1200) return { t:'정전기 거의 없음', c:'' };
+    if (V < 3000) return { t:'느낌 없는 수준', c:'' };
+    if (V < 4500) return { t:'따끔! 손끝이 찌릿', c:'warn' };
+    if (V < 8000) return { t:'파직! 불꽃이 보임', c:'warn' };
+    return { t:'강한 불꽃 · 손끝 저릿', c:'bad' };
+  }
+
+  function syncUI(){
+    hOut.textContent = S.hum + '%';
+    sOut.textContent = S.strokes + '회';
+    gOut.textContent = S.gap < 0.15 ? '닿음' : S.gap.toFixed(1) + ' cm';
+    vNum.textContent = Math.round(S.V).toLocaleString('ko-KR');
+    const lv = levelOf(S.V);
+    vSt.textContent = lv.t;
+    vSt.className = 'st ' + lv.c;
+    gaugeFill.style.width = Math.min(100, S.V / 12000 * 100).toFixed(1) + '%';
+    fHum.textContent = S.hum;
+    fStr.textContent = S.strokes;
+    hudHum.textContent = '습도 ' + S.hum + '% · ' + (S.hum >= 55 ? '물 분자가 전자를 빼앗는 중' : '공기가 건조해 잘 빠져나가지 않아요');
+
+    let t = '', cls = '';
+    if (tNow - S.lastSpark < 1.6){
+      t = '찌릿! ' + Math.round(S.sparkV).toLocaleString('ko-KR') + ' V가 손끝으로 순간에 빠져나갔어요';
+      cls = 'bad';
+    } else if (S.V < 1200){
+      t = '옷을 문질러 전자를 모아 보세요';
+    } else if (S.gap > critGap() + 0.1){
+      t = '이 전압은 ' + critGap().toFixed(1) + ' cm까지 다가가야 터져요';
+    } else {
+      t = '지금 거리면 터질 타이밍!';
+      cls = 'warn';
+    }
+    verdictEl.textContent = t;
+    verdictEl.className = 'verdict' + (cls ? ' ' + cls : '');
+  }
+
+  /* ---------- 조작 ---------- */
+  hRange.addEventListener('input', function(){
+    S.hum = parseInt(hRange.value, 10);
+    seedMolecules();
+    syncUI();
+  });
+  sRange.addEventListener('input', function(){
+    const v = parseInt(sRange.value, 10);
+    const diff = v - S.strokes;
+    S.strokes = v;
+    if (diff > 0) S.pending += diff;
+    syncUI();
+  });
+  gapRange.addEventListener('input', function(){
+    S.gap = parseFloat(gapRange.value);
+    syncUI();
+  });
+  rubBtn.addEventListener('click', function(){
+    if (S.strokes < 10){
+      S.strokes++;
+      sRange.value = S.strokes;
+      S.pending++;
+      syncUI();
+    }
+  });
+
+  function pointerGap(e){
+    const r = cv.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const minX = W * 0.06;
+    const maxX = knobX - knobR - Math.max(3, W * 0.008);
+    const cx = Math.min(Math.max(x, minX), maxX);
+    const g = 5 * (maxX - cx) / Math.max(1, maxX - minX);
+    S.gap = Math.max(0, Math.min(5, g));
+    gapRange.value = S.gap;
+    syncUI();
+  }
+  cv.addEventListener('pointerdown', function(e){
+    S.dragging = true;
+    if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch(err){} }
+    pointerGap(e);
+  });
+  cv.addEventListener('pointermove', function(e){
+    if (S.dragging) pointerGap(e);
+  });
+  cv.addEventListener('pointerup', function(){ S.dragging = false; });
+  cv.addEventListener('pointercancel', function(){ S.dragging = false; });
+
+  if (window.ResizeObserver) new ResizeObserver(function(){ layout(); }).observe(cv.parentElement);
+  window.addEventListener('resize', layout);
+
+  /* ---------- 루프 ---------- */
+  let lastT = 0, acc = 0;
+  function frame(t){
+    if (!lastT) lastT = t;
+    let dt = (t - lastT) / 1000;
+    lastT = t;
+    if (dt > 0.06) dt = 0.06;
+    step(dt);
+    draw();
+    acc += dt;
+    if (acc > 0.08){ acc = 0; syncUI(); }
+    requestAnimationFrame(frame);
+  }
+
+  layout();
+  syncUI();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
