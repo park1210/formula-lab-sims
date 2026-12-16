@@ -21,7 +21,7 @@
   .goal b{color:#0f172a}
 
   .card{background:#fff;border:1px solid #e2e8f0;border-radius:15px;padding:8px 12px;box-shadow:0 5px 16px rgba(15,23,42,.05)}
-  .mat{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .mat{display:flex;align-items:center;gap:6px;flex-wrap:wrap;row-gap:5px}
   .mat::-webkit-scrollbar{display:none}
   .mat .lb{font-size:11px;font-weight:800;color:#475569;white-space:nowrap;flex:none}
   .chip2{
@@ -62,7 +62,7 @@
   .volt .st.warn{color:#b45309}
   .volt .st.bad{color:#dc2626}
 
-  .chip{font-size:10.5px;font-weight:700;color:#e2e8f0;background:rgba(15,23,42,.62);border:1px solid rgba(148,163,184,.28);border-radius:10px;padding:5px 9px;line-height:1.45;white-space:nowrap;backdrop-filter:blur(6px)}
+  .chip{font-size:10.5px;font-weight:700;color:#e2e8f0;background:rgba(15,23,42,.62);border:1px solid rgba(148,163,184,.28);border-radius:10px;padding:5px 9px;line-height:1.45;max-width:57%;backdrop-filter:blur(6px)}
   .chip b{color:#c4b5fd}
   .verdict{font-size:11px;font-weight:800;color:#0f172a;background:rgba(255,255,255,.94);border-radius:10px;padding:6px 10px;box-shadow:0 6px 16px rgba(2,6,23,.25);max-width:calc(100% - 8px);line-height:1.4}
   .verdict.good{background:#dcfce7;color:#14532d}
@@ -79,6 +79,9 @@
 
   @media (max-width:620px){
     .row3{grid-template-columns:1fr;gap:2px}
+    .ticks{display:none}
+    .mat{gap:5px}
+    .chip2{font-size:11px;padding:4px 9px}
     .rubBtn{width:100%;margin-top:2px}
     .top .goal{display:none}
     .volt .num{font-size:18px}
@@ -611,7 +614,7 @@
     gaugeFill.style.width = Math.min(100, S.V / 12000 * 100).toFixed(1) + '%';
     fHum.textContent = S.hum;
     fStr.textContent = S.strokes;
-    hudHum.textContent = '습도 ' + S.hum + '% · ' + (S.hum >= 55 ? '물 분자가 전자를 빼앗는 중' : '공기가 건조해 잘 빠져나가지 않아요');
+    hudHum.textContent = '습도 ' + S.hum + '% · ' + (S.hum >= 55 ? 'H₂O가 전자를 빼앗는 중' : '건조해서 잘 안 빠져나가요');
 
     let t = '', cls = '';
     if (tNow - S.lastSpark < 1.6){
