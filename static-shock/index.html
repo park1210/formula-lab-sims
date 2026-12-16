@@ -47,7 +47,7 @@
   .rubBtn:hover{background:#ede9fe}
   .rubBtn:active{transform:translateY(1px)}
 
-  .stage{position:relative;flex:1;min-height:150px;border-radius:17px;overflow:hidden;background:#0d1117;border:1px solid #1f2937;box-shadow:0 12px 28px rgba(15,23,42,.22)}
+  .stage{position:relative;flex:1;min-height:150px;border-radius:17px;overflow:hidden;background:#2a2018;border:1px solid #3b2c1e;box-shadow:0 12px 28px rgba(15,23,42,.22)}
   canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
   canvas:active{cursor:grabbing}
   .hud{position:absolute;inset:0;pointer-events:none;padding:9px;display:flex;flex-direction:column;justify-content:space-between}
@@ -62,7 +62,7 @@
   .volt .st.warn{color:#b45309}
   .volt .st.bad{color:#dc2626}
 
-  .chip{font-size:10.5px;font-weight:700;color:#e2e8f0;background:rgba(15,23,42,.62);border:1px solid rgba(148,163,184,.28);border-radius:10px;padding:5px 9px;line-height:1.45;max-width:57%;backdrop-filter:blur(6px)}
+  .chip{font-size:10.5px;font-weight:700;color:#f1f5f9;background:rgba(15,23,42,.66);border:1px solid rgba(148,163,184,.28);border-radius:10px;padding:5px 9px;line-height:1.45;max-width:57%;backdrop-filter:blur(6px)}
   .chip b{color:#c4b5fd}
   .verdict{font-size:11px;font-weight:800;color:#0f172a;background:rgba(255,255,255,.94);border-radius:10px;padding:6px 10px;box-shadow:0 6px 16px rgba(2,6,23,.25);max-width:calc(100% - 8px);line-height:1.4}
   .verdict.good{background:#dcfce7;color:#14532d}
@@ -184,13 +184,33 @@
       note:'대전열에서 이웃이라 전하 차이가 작아요' }
   ];
 
+  /* ---------- 실사 에셋 ----------
+     entryway-bg.jpg : 1280×720, 문 왼쪽 세로 1/3 지점(0.734)·허리 높이(0.518)가 문고리 접점
+     doorknob.png    : 260×222, 공 왼쪽 표면이 x=0 · 공 중심 y=0.525 · 공 반지름 0.352 (가로 기준)
+     hand-point.png  : 1279×320, 오른쪽 끝(956+320)이 검지 끝 · 검지 중심 y=0.155
+                       왼쪽 320 px는 소매를 이어 붙인 부분(화면 밖에서 팔이 들어오도록) */
+  const IMG = { w: 1280, h: 720, knobX: 0.734, knobY: 0.518, leafW: 0.264 };
+  const KNOB = { w: 260, h: 222, ballCx: 0.352, ballCy: 0.525, ballR: 0.352 };
+  const HAND = { w: 1279, h: 320, tipX: 1276, ext: 320, fingerY: 49.5 };
+
+  const bgImg = new Image(); let bgOk = false;
+  bgImg.onload = function(){ bgOk = true; };
+  bgImg.src = '../assets/entryway-bg.jpg';
+  const knobImg = new Image(); let knobOk = false;
+  knobImg.onload = function(){ knobOk = true; };
+  knobImg.src = '../assets/doorknob.png';
+  const handImg = new Image(); let handOk = false;
+  handImg.onload = function(){ handOk = true; };
+  handImg.src = '../assets/hand-point.png';
+
   const S = {
     combo: COMBOS[3],
     hum: 30,
     strokes: 3,
     q: 0,              // 0~1 충전량
     V: 0,
-    gap: 3.5,          // cm
+    gap: 3.5,          // cm (목표값)
+    gapShown: 5,       // cm (화면에서 서서히 다가가는 값)
     pending: 3,        // 아직 문지르지 않은 횟수
     rubT: 0,
     cool: 0,
@@ -199,7 +219,10 @@
     lastSpark: -9
   };
 
-  let W = 0, H = 0, dpr = 1, knobX = 0, knobY = 0, knobR = 0;
+  let W = 0, H = 0, dpr = 1;
+  let bgS = 1, bgOx = 0, bgOy = 0;       // 배경 cover 배치
+  let contactX = 0, contactY = 0, ballR = 0, knobW = 0, knobH = 0;
+  let handH = 0, handScale = 0, maxGapPx = 100;
   let electrons = [], molecules = [], sparks = [], steals = [];
   let tNow = 0;
 
@@ -229,9 +252,21 @@
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    knobR = Math.min(W, H) * 0.072;
-    knobX = W - Math.max(knobR * 2.1, W * 0.11);
-    knobY = H * 0.50;
+
+    // 배경은 cover로 채우고, 문고리 접점이 화면의 73% 지점에 오도록 배치
+    bgS = Math.max(W / IMG.w, H / IMG.h);
+    bgOx = Math.min(0, Math.max(W - IMG.w * bgS, W * 0.735 - IMG.knobX * IMG.w * bgS));
+    bgOy = (H - IMG.h * bgS) / 2;
+
+    contactX = bgOx + IMG.knobX * IMG.w * bgS;
+    contactY = bgOy + IMG.knobY * IMG.h * bgS;
+    ballR = Math.max(13, IMG.leafW * IMG.w * bgS * 0.15);      // 공 반지름 = 문 폭의 15%
+    knobW = ballR / KNOB.ballR;
+    knobH = knobW * KNOB.h / KNOB.w;
+    handH = ballR * 2.3;                                       // 손 두께
+    handScale = handH / HAND.h;
+    maxGapPx = Math.max(40, contactX * 0.52);
+
     seedMolecules();
   }
 
@@ -254,7 +289,7 @@
 
   function newMolecule(anywhere){
     return {
-      x: Math.random() * W,
+      x: Math.random() * W * 0.92,
       y: anywhere ? Math.random() * H * 0.9 : H * (0.55 + Math.random() * 0.45),
       vx: (Math.random() - 0.5) * 8,
       vy: -4 - Math.random() * 7,
@@ -278,6 +313,9 @@
 
   function step(dt){
     tNow += dt;
+    // 손이 목표 간격으로 부드럽게 다가간다
+    S.gapShown += (S.gap - S.gapShown) * Math.min(1, dt * 8);
+
     // 문지르기 큐
     S.rubT -= dt;
     if (S.pending > 0 && S.rubT <= 0){
@@ -293,7 +331,7 @@
       const fx = fingertipX();
       steals.push({
         x: fx - 10 - Math.random() * 60,
-        y: knobY + (Math.random() - 0.5) * H * 0.16,
+        y: contactY + (Math.random() - 0.5) * H * 0.16,
         tx: 0, ty: 0, life: 0.9, max: 0.9
       });
       const m = molecules[(Math.random() * molecules.length) | 0];
@@ -303,12 +341,12 @@
 
     // 방전 판정
     S.cool = Math.max(0, S.cool - dt);
-    if (S.V > 1200 && S.gap <= critGap() && S.cool <= 0) spark();
+    if (S.V > 1200 && S.gapShown <= critGap() && S.cool <= 0) spark();
 
     // 입자
     molecules.forEach(function(m){
       m.x += m.vx * dt; m.y += m.vy * dt; m.ph += dt;
-      if (m.y < -20 || m.x < -30 || m.x > W + 30){ Object.assign(m, newMolecule(false)); m.x = Math.random() * W; }
+      if (m.y < -20 || m.x < -30 || m.x > W + 30){ Object.assign(m, newMolecule(false)); m.x = Math.random() * W * 0.92; }
     });
     steals.forEach(function(s){
       s.life -= dt;
@@ -332,19 +370,18 @@
     S.cool = 0.75;
     S.shake = 1;
     S.flash = 1;
-    const fx = fingertipX(), fy = knobY;
-    const n = 14;
+    const fx = fingertipX();
+    const n = 16;
     for (let i = 0; i < n; i++){
       const a = Math.random() * Math.PI * 2;
       const sp = (60 + Math.random() * 320) * (W / 700 + 0.6);
-      sparks.push({ x: (fx + knobX) / 2, y: fy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.28 + Math.random() * 0.3, max: 0.5 });
+      sparks.push({ x: (fx + contactX) / 2, y: contactY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.28 + Math.random() * 0.3, max: 0.5 });
     }
   }
 
   /* ---------- 좌표 ---------- */
-  function maxGapPx(){ return Math.max(knobX - W * 0.06, 1); }
   function fingertipX(){
-    return knobX - knobR - Math.max(3, W * 0.008) - (S.gap / 5) * maxGapPx();
+    return contactX - (S.gapShown / 5) * maxGapPx;
   }
 
   /* ---------- 그리기 ---------- */
@@ -360,78 +397,75 @@
   }
 
   function drawRoom(){
-    const g = ctx.createLinearGradient(0, 0, W * 0.4, H);
-    g.addColorStop(0, '#1b2434');
-    g.addColorStop(1, '#0b1018');
-    ctx.fillStyle = g;
+    if (bgOk){
+      ctx.drawImage(bgImg, bgOx, bgOy, IMG.w * bgS, IMG.h * bgS);
+    } else {
+      const g = ctx.createLinearGradient(0, 0, W * 0.5, H);
+      g.addColorStop(0, '#d8bb94');
+      g.addColorStop(1, '#8d5f31');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    // 왼쪽 벽을 살짝 가라앉혀 손·문고리로 시선이 모이게
+    const vg = ctx.createLinearGradient(0, 0, W, 0);
+    vg.addColorStop(0, 'rgba(24,14,6,.30)');
+    vg.addColorStop(0.45, 'rgba(24,14,6,.06)');
+    vg.addColorStop(1, 'rgba(24,14,6,0)');
+    ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
+  }
 
-    // 바닥
-    const fy = H * 0.86;
-    ctx.fillStyle = '#0a0f16';
-    ctx.fillRect(0, fy, W, H - fy);
-    ctx.strokeStyle = 'rgba(148,163,184,.18)';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, fy); ctx.lineTo(W, fy); ctx.stroke();
+  function drawKnob(){
+    const bx = contactX, by = contactY - KNOB.ballCy * knobH;   // 그림의 왼쪽 위
 
-    // 벽 패널(문 옆 몰딩)
-    ctx.fillStyle = 'rgba(148,163,184,.05)';
-    ctx.fillRect(W * 0.06, H * 0.10, W * 0.02, H * 0.72);
-
-    // 문
-    const dw = Math.max(W * 0.30, knobR * 3.4);
-    const dx = W - dw + W * 0.02;
-    const dy = H * 0.06, dh = H * 0.82;
-    const wg = ctx.createLinearGradient(dx, 0, dx + dw, 0);
-    wg.addColorStop(0, '#3b2f28');
-    wg.addColorStop(0.5, '#4a3a30');
-    wg.addColorStop(1, '#33261f');
-    ctx.fillStyle = wg;
-    rr(dx, dy, dw, dh, 4);
+    // 문 위 그림자
+    ctx.save();
+    const sg = ctx.createRadialGradient(contactX + ballR * 0.5, contactY + ballR * 0.25, ballR * 0.2,
+                                        contactX + ballR * 0.5, contactY + ballR * 0.25, ballR * 2.3);
+    sg.addColorStop(0, 'rgba(40,18,4,.45)');
+    sg.addColorStop(1, 'rgba(40,18,4,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.ellipse(contactX + ballR * 0.5, contactY + ballR * 0.3, ballR * 2.3, ballR * 1.9, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,.55)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    // 문 패널
-    ctx.strokeStyle = 'rgba(0,0,0,.32)';
-    ctx.lineWidth = 2;
-    rr(dx + dw * 0.16, dy + dh * 0.10, dw * 0.62, dh * 0.34, 4); ctx.stroke();
-    rr(dx + dw * 0.16, dy + dh * 0.54, dw * 0.62, dh * 0.34, 4); ctx.stroke();
+    ctx.restore();
 
-    // 문고리
-    const kg = ctx.createRadialGradient(knobX - knobR * 0.35, knobY - knobR * 0.4, knobR * 0.1, knobX, knobY, knobR);
-    kg.addColorStop(0, '#fef3c7');
-    kg.addColorStop(0.45, '#d4a72c');
-    kg.addColorStop(1, '#8a6a12');
-    ctx.fillStyle = kg;
-    ctx.beginPath(); ctx.arc(knobX, knobY, knobR, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,.35)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.5)';
-    ctx.beginPath(); ctx.arc(knobX - knobR * 0.3, knobY - knobR * 0.35, knobR * 0.22, 0, Math.PI * 2); ctx.fill();
+    if (knobOk){
+      ctx.drawImage(knobImg, bx, by, knobW, knobH);
+    } else {
+      ctx.fillStyle = '#c9ced4';
+      ctx.beginPath(); ctx.arc(contactX + ballR, contactY, ballR, 0, Math.PI * 2); ctx.fill();
+    }
 
-    // 따뜻한 조명
-    const lg = ctx.createRadialGradient(W * 0.22, H * 0.06, 0, W * 0.22, H * 0.06, H * 0.75);
-    lg.addColorStop(0, 'rgba(253,224,71,.13)');
-    lg.addColorStop(1, 'rgba(253,224,71,0)');
-    ctx.fillStyle = lg;
-    ctx.fillRect(0, 0, W, H);
+    // 몸에 쌓인 전하가 문고리 표면에 유도되는 느낌 — 왼쪽 면이 푸르게
+    const ch = Math.min(1, S.V / 9000);
+    if (ch > 0.02){
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(contactX + ballR * 0.15, contactY, 0, contactX + ballR * 0.15, contactY, ballR * 1.5);
+      g.addColorStop(0, 'rgba(140,190,255,' + (0.35 * ch).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(120,170,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(contactX + ballR * 0.15, contactY, ballR * 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawMolecules(){
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const fs = Math.max(8, Math.min(11.5, W * 0.022));
+    const fs = Math.max(8, Math.min(12, W * 0.023));
+    const a0 = 0.18 + 0.32 * ((S.hum - 15) / 55);
     molecules.forEach(function(m){
-      const a = 0.16 + 0.30 * ((S.hum - 15) / 55);
-      ctx.fillStyle = 'rgba(125,211,252,' + a.toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.arc(m.x + Math.sin(m.ph) * 3, m.y + Math.cos(m.ph * 1.3) * 3, fs * 0.95, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(224,242,254,' + (a * 1.5).toFixed(3) + ')';
-      ctx.font = '700 ' + fs.toFixed(1) + 'px "Pretendard Variable",Pretendard,sans-serif';
-      ctx.fillText('H₂O', m.x + Math.sin(m.ph) * 3, m.y + Math.cos(m.ph * 1.3) * 3);
+      const x = m.x + Math.sin(m.ph) * 3, y = m.y + Math.cos(m.ph * 1.3) * 3;
+      ctx.fillStyle = 'rgba(37,99,235,' + (a0 * 0.55).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(x, y, fs * 1.05, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (a0 * 0.9).toFixed(3) + ')';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, a0 * 2.1).toFixed(3) + ')';
+      ctx.font = '800 ' + fs.toFixed(1) + 'px "Pretendard Variable",Pretendard,sans-serif';
+      ctx.fillText('H₂O', x, y + 0.5);
     });
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'start';
@@ -440,9 +474,9 @@
   function drawSteals(){
     steals.forEach(function(s){
       const a = Math.max(0, s.life / s.max);
-      ctx.fillStyle = 'rgba(147,197,253,' + (a * 0.9).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(s.x, s.y, 5.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(15,23,42,' + (a * 0.9).toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(37,99,235,' + (a * 0.55).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(s.x, s.y, 4.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,' + (a * 0.95).toFixed(3) + ')';
       ctx.font = '800 8px "Pretendard Variable",Pretendard,sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('−', s.x, s.y + 2.6);
@@ -452,75 +486,64 @@
 
   function drawArm(){
     const fx = fingertipX();
-    const cy = knobY;
-    const armH = Math.max(26, Math.min(H * 0.15, 64));
-    const sleeveEnd = fx - armH * 0.62;
-    // 손(피부)
-    const handW = armH * 0.66;
-    const skin = '#f6c89b';
-    // 소매
-    const sg = ctx.createLinearGradient(0, cy - armH / 2, 0, cy + armH / 2);
-    sg.addColorStop(0, S.combo.c1);
-    sg.addColorStop(1, S.combo.c2);
-    ctx.fillStyle = sg;
-    rr(-10, cy - armH / 2, sleeveEnd + 10, armH, armH * 0.34);
-    ctx.fill();
-    // 소매 짜임 결
-    ctx.strokeStyle = 'rgba(15,23,42,.13)';
-    ctx.lineWidth = 1;
-    for (let x = -6; x < sleeveEnd; x += Math.max(6, armH * 0.20)){
-      ctx.beginPath(); ctx.moveTo(x, cy - armH / 2 + 3); ctx.lineTo(x, cy + armH / 2 - 3); ctx.stroke();
+    const cy = contactY + Math.sin(tNow * 1.3) * handH * 0.02;
+    const top = cy - HAND.fingerY * handScale;
+    const cuffX = fx - (HAND.tipX - HAND.ext) * handScale;   // 소매 끝(원본 시작) 위치
+
+    if (handOk){
+      // 손(소매 끝 ~ 검지 끝)
+      ctx.drawImage(handImg, HAND.ext, 0, HAND.w - HAND.ext, HAND.h,
+                    cuffX, top, (HAND.w - HAND.ext) * handScale, handH);
+      // 소매를 왼쪽 화면 밖까지 늘여 팔이 들어오는 것처럼
+      if (cuffX > 0){
+        ctx.drawImage(handImg, 0, 0, HAND.ext, HAND.h,
+                      0, top, cuffX, handH);
+      }
+    } else {
+      ctx.fillStyle = '#e3d3b8';
+      rr(0, top + handH * 0.42, fx, handH * 0.5, handH * 0.25);
+      ctx.fill();
+      ctx.fillStyle = '#f0c3a0';
+      rr(fx - handH * 0.5, cy - handH * 0.16, handH * 0.55, handH * 0.32, handH * 0.16);
+      ctx.fill();
     }
-    // 소매 끝 리브
-    ctx.fillStyle = 'rgba(15,23,42,.14)';
-    ctx.fillRect(sleeveEnd - armH * 0.14, cy - armH / 2, armH * 0.14, armH);
-    // 손
-    ctx.fillStyle = skin;
-    rr(sleeveEnd, cy - handW * 0.46, handW, handW * 0.92, handW * 0.3);
-    ctx.fill();
-    // 검지 손가락
-    const fingerH = handW * 0.30;
-    ctx.fillStyle = skin;
-    rr(sleeveEnd + handW * 0.52, cy - fingerH * 0.62, Math.max(6, fx - (sleeveEnd + handW * 0.52)), fingerH * 1.24, fingerH * 0.6);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(120,72,40,.25)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
 
     // 간격 표시
-    ctx.strokeStyle = 'rgba(148,163,184,.5)';
+    const lineY = Math.min(top - H * 0.055, contactY - ballR * 2.4);
+    ctx.strokeStyle = 'rgba(41,37,36,.55)';
     ctx.setLineDash([3, 3]);
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(fx, cy - armH * 1.05);
-    ctx.lineTo(knobX - knobR, cy - armH * 1.05);
+    ctx.moveTo(fx, lineY);
+    ctx.lineTo(contactX, lineY);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(203,213,225,.75)';
-    ctx.font = '700 ' + Math.max(9, Math.min(11.5, W * 0.02)).toFixed(1) + 'px "Pretendard Variable",Pretendard,sans-serif';
+    ctx.font = '800 ' + Math.max(9, Math.min(11.5, W * 0.019)).toFixed(1) + 'px "Pretendard Variable",Pretendard,sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(S.gap.toFixed(1) + ' cm', (fx + knobX - knobR) / 2, cy - armH * 1.16);
+    ctx.shadowColor = 'rgba(255,255,255,.85)';
+    ctx.shadowBlur = 5;
+    ctx.fillStyle = 'rgba(30,27,26,.9)';
+    ctx.fillText(S.gapShown < 0.15 ? '닿음' : S.gapShown.toFixed(1) + ' cm', (fx + contactX) / 2, lineY - 6);
+    ctx.shadowBlur = 0;
     ctx.textAlign = 'start';
   }
 
   function drawElectrons(){
     const n = Math.round(S.q * 26);
     const fx = fingertipX();
-    const armH = Math.max(26, Math.min(H * 0.15, 64));
-    const cy = knobY;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let i = 0; i < n; i++){
       const e = electrons[i];
-      const ang = e.a + Math.sin(tNow * 2 + e.ph) * 0.5;
-      const rad = armH * 0.55 * e.r;
-      const cx = fx - armH * 1.2 + Math.cos(ang) * rad * 1.6 + e.jx * 4;
-      const yy = cy + Math.sin(ang) * rad + e.jy * 3 + Math.sin(tNow * 3 + e.ph) * 2;
+      const ang = e.a + tNow * e.sp * 0.8 + Math.sin(tNow * 2 + e.ph) * 0.5;
+      const rad = handH * 0.42 * e.r;
+      const cx = fx - handH * 0.55 + Math.cos(ang) * rad * 1.5 + e.jx * 3;
+      const yy = contactY + Math.sin(ang) * rad + e.jy * 2 + Math.sin(tNow * 3 + e.ph) * 2;
       const a = 0.55 + 0.45 * Math.sin(tNow * 3 + e.ph);
-      ctx.fillStyle = 'rgba(56,189,248,' + (0.20 + 0.25 * a).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(cx, yy, 7.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(224,242,254,' + (0.6 + 0.4 * a).toFixed(3) + ')';
-      ctx.font = '800 10px "Pretendard Variable",Pretendard,sans-serif';
+      ctx.fillStyle = 'rgba(37,99,235,' + (0.14 + 0.20 * a).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(cx, yy, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.55 + 0.40 * a).toFixed(3) + ')';
+      ctx.font = '800 9.5px "Pretendard Variable",Pretendard,sans-serif';
       ctx.fillText('−', cx, yy + 1);
     }
     ctx.textBaseline = 'alphabetic';
@@ -530,13 +553,11 @@
   function drawSpark(){
     if (S.flash <= 0.02) return;
     const fx = fingertipX();
-    // 닿아 있을 때도 아크가 보이도록 시작점을 손끝보다 조금 뒤로 잡는다
-    const x0 = Math.min(fx, knobX - knobR * 1.9), x1 = knobX - knobR * 0.95, y0 = knobY;
+    const x0 = Math.min(fx - handH * 0.06, contactX - ballR * 1.25), x1 = contactX - ballR * 0.92, y0 = contactY;
     const a = Math.min(1, S.flash);
     ctx.save();
     ctx.shadowColor = 'rgba(147,197,253,' + a.toFixed(2) + ')';
-    ctx.shadowBlur = 22 * a;
-    // 지그재그 아크
+    ctx.shadowBlur = 24 * a;
     for (let pass = 0; pass < 2; pass++){
       ctx.beginPath();
       ctx.moveTo(x0, y0);
@@ -547,23 +568,26 @@
         const py = y0 + (i === segs ? 0 : (Math.random() - 0.5) * Y_JITTER());
         ctx.lineTo(px, py);
       }
-      ctx.strokeStyle = pass === 0 ? 'rgba(191,219,254,' + (a * 0.95).toFixed(2) + ')' : 'rgba(255,255,255,' + a.toFixed(2) + ')';
-      ctx.lineWidth = pass === 0 ? 3.4 : 1.5;
+      ctx.strokeStyle = pass === 0 ? 'rgba(147,197,253,' + (a * 0.95).toFixed(2) + ')' : 'rgba(255,255,255,' + a.toFixed(2) + ')';
+      ctx.lineWidth = pass === 0 ? 3.6 : 1.6;
       ctx.lineJoin = 'round';
       ctx.stroke();
     }
-    // 빛 번짐
-    const rg = ctx.createRadialGradient((x0 + x1) / 2, y0, 0, (x0 + x1) / 2, y0, W * 0.16);
-    rg.addColorStop(0, 'rgba(224,242,254,' + (a * 0.55).toFixed(2) + ')');
+    // 빛 번짐 (손끝 ↔ 문고리 사이)
+    const rg = ctx.createRadialGradient((x0 + x1) / 2, y0, 0, (x0 + x1) / 2, y0, W * 0.15);
+    rg.addColorStop(0, 'rgba(224,242,254,' + (a * 0.62).toFixed(2) + ')');
     rg.addColorStop(1, 'rgba(125,211,252,0)');
     ctx.fillStyle = rg;
-    ctx.beginPath(); ctx.arc((x0 + x1) / 2, y0, W * 0.16, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc((x0 + x1) / 2, y0, W * 0.15, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
     // 찌릿! 글자
     const fs = Math.max(15, Math.min(26, W * 0.045)) * (0.8 + a * 0.4);
     ctx.font = '800 ' + fs.toFixed(1) + 'px "Pretendard Variable",Pretendard,sans-serif';
     ctx.textAlign = 'center';
+    ctx.lineWidth = Math.max(2, fs * 0.16);
+    ctx.strokeStyle = 'rgba(30,58,138,' + Math.min(1, a * 1.2).toFixed(2) + ')';
+    ctx.strokeText('찌릿!', (x0 + x1) / 2, y0 - W * 0.055);
     ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, a * 1.3).toFixed(2) + ')';
     ctx.fillText('찌릿!', (x0 + x1) / 2, y0 - W * 0.055);
     ctx.textAlign = 'start';
@@ -573,12 +597,13 @@
   function drawCrackle(){
     if (S.flash > 0.06) return;
     if (S.V < 1200) return;
-    if (S.gap > critGap()) return;
-    const x0 = Math.min(fingertipX(), knobX - knobR * 1.9), x1 = knobX - knobR * 0.95, y0 = knobY;
-    const strength = Math.min(1, (S.V - 1200) / 4000) * Math.min(1, (critGap() - S.gap) / 0.6 + 0.35);
+    if (S.gapShown > critGap()) return;
+    const fx = fingertipX();
+    const x0 = Math.min(fx, contactX - ballR * 1.2), x1 = contactX - ballR * 0.94, y0 = contactY;
+    const strength = Math.min(1, (S.V - 1200) / 4000) * Math.min(1, (critGap() - S.gapShown) / 0.6 + 0.35);
     ctx.save();
-    ctx.shadowColor = 'rgba(191,219,254,.9)';
-    ctx.shadowBlur = 12;
+    ctx.shadowColor = 'rgba(191,219,254,.95)';
+    ctx.shadowBlur = 14;
     for (let k = 0; k < 3; k++){
       if (Math.random() > 0.55) continue;
       const spread = 0.18 + Math.random() * 0.5;
@@ -595,7 +620,7 @@
     ctx.restore();
   }
 
-  function Y_JITTER(){ return Math.max(8, W * 0.035); }
+  function Y_JITTER(){ return Math.max(8, ballR * 0.7); }
 
   function drawSparks(){
     sparks.forEach(function(s){
@@ -614,6 +639,7 @@
     }
     drawRoom();
     drawMolecules();
+    drawKnob();
     drawArm();
     drawElectrons();
     drawSteals();
@@ -690,8 +716,8 @@
   function pointerGap(e){
     const r = cv.getBoundingClientRect();
     const x = e.clientX - r.left;
-    const minX = W * 0.06;
-    const maxX = knobX - knobR - Math.max(3, W * 0.008);
+    const minX = W * 0.05;
+    const maxX = contactX;
     const cx = Math.min(Math.max(x, minX), maxX);
     const g = 5 * (maxX - cx) / Math.max(1, maxX - minX);
     S.gap = Math.max(0, Math.min(5, g));
