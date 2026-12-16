@@ -582,7 +582,7 @@
     const hipY = topY + h * 0.575;
     const legLen = gy - hipY;
     const bob = running ? Math.sin(phase * 2) * h * 0.010 : Math.sin(phase * 0.6) * h * 0.005;
-    const hipHalf = pm * 0.058;
+    const hipHalf = pm * 0.075;
     const skin = '#fbcf9e';
     const trouser = '#3b4a63';
 
@@ -605,7 +605,7 @@
       const kneeX = hx + sw * legLen * 0.26;
       const kneeY = (hipY + gy) * 0.5 - lift * 0.45;
       ctx.strokeStyle = color;
-      ctx.lineWidth = h * 0.072;
+      ctx.lineWidth = h * 0.058;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(hx, hipY + bob * 0.5);
@@ -645,6 +645,7 @@
     bg.addColorStop(0, '#fbbf24');
     bg.addColorStop(0.55, '#f59e0b');
     bg.addColorStop(1, '#d97706');
+    ctx.fillStyle = bg;
     ctx.beginPath();
     ctx.moveTo(x - sw2 + pm * 0.05, ty);
     ctx.lineTo(x + sw2 - pm * 0.05, ty);
