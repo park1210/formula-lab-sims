@@ -320,7 +320,7 @@
     sparks = sparks.filter(function(s){ return s.life > 0; });
 
     S.shake *= Math.pow(0.02, dt);
-    S.flash *= Math.pow(0.02, dt);
+    S.flash *= Math.pow(0.22, dt);   // 아크가 눈에 남도록 천천히 식힌다
   }
 
   function spark(){
