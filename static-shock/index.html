@@ -81,6 +81,7 @@
     .row3{grid-template-columns:1fr;gap:2px}
     .ticks{display:none}
     .mat{gap:5px}
+    .mat .lb{display:none}
     .chip2{font-size:11px;padding:4px 9px}
     .rubBtn{width:100%;margin-top:2px}
     .top .goal{display:none}
@@ -614,7 +615,7 @@
     gaugeFill.style.width = Math.min(100, S.V / 12000 * 100).toFixed(1) + '%';
     fHum.textContent = S.hum;
     fStr.textContent = S.strokes;
-    hudHum.textContent = '습도 ' + S.hum + '% · ' + (S.hum >= 55 ? 'H₂O가 전자를 빼앗는 중' : '건조해서 잘 안 빠져나가요');
+    hudHum.textContent = '습도 ' + S.hum + '%' + (S.hum >= 55 ? ' · H₂O가 전자를 빼앗는 중' : ' · 건조');
 
     let t = '', cls = '';
     if (tNow - S.lastSpark < 1.6){
