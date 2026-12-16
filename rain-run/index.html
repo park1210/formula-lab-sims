@@ -426,9 +426,10 @@
 
   function burst(x, y, kind){
     const n = kind === 'top' ? 3 : 2;
+    const rel = x - S.dist;          // 화면에서 사람과 함께 움직이도록 사람 기준 좌표로 저장
     for (let i = 0; i < n; i++){
       splashes.push({
-        x: x, y: y,
+        x: rel, y: y,
         vx: (Math.random() - 0.5) * 1.6,
         vy: kind === 'top' ? -(0.6 + Math.random() * 1.2) : (Math.random() - 0.5) * 1.2,
         life: 0.22 + Math.random() * 0.18,
@@ -562,7 +563,7 @@
       const a = Math.max(0, s.life / s.max);
       ctx.fillStyle = 'rgba(224,242,254,' + (a * 0.85).toFixed(3) + ')';
       ctx.beginPath();
-      ctx.arc(X(s.x), Y(s.y), Math.max(1, pm * 0.02 * a + 1), 0, Math.PI * 2);
+      ctx.arc(X(S.dist + s.x), Y(s.y), Math.max(1, pm * 0.02 * a + 1), 0, Math.PI * 2);
       ctx.fill();
     }
   }
