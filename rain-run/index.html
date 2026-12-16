@@ -613,7 +613,7 @@
       ctx.stroke();
       // 신발
       ctx.fillStyle = '#111827';
-      rr(footX - pm * 0.035, footY - pm * 0.035, pm * 0.115, pm * 0.055, pm * 0.022);
+      roundRect(footX - pm * 0.035, footY - pm * 0.035, pm * 0.115, pm * 0.055, pm * 0.022);
       ctx.fill();
     }
 
@@ -672,7 +672,7 @@
     // 머리
     const hx = x - headW * 0.5, hy = topY;
     ctx.fillStyle = skin;
-    rr(hx, hy, headW, headH, pm * 0.105);
+    roundRect(hx, hy, headW, headH, pm * 0.105);
     ctx.fill();
     ctx.strokeStyle = 'rgba(15,23,42,.28)';
     ctx.lineWidth = Math.max(1, pm * 0.012);
@@ -685,10 +685,10 @@
     // 니트 모자
     const capH = headH * 0.46;
     ctx.fillStyle = '#ef4444';
-    rr(hx - pm * 0.012, hy - pm * 0.012, headW + pm * 0.024, capH, pm * 0.09);
+    roundRect(hx - pm * 0.012, hy - pm * 0.012, headW + pm * 0.024, capH, pm * 0.09);
     ctx.fill();
     ctx.fillStyle = '#dc2626';
-    rr(hx - pm * 0.012, hy + capH - pm * 0.028, headW + pm * 0.024, pm * 0.038, pm * 0.02);
+    roundRect(hx - pm * 0.012, hy + capH - pm * 0.028, headW + pm * 0.024, pm * 0.038, pm * 0.02);
     ctx.fill();
     ctx.fillStyle = '#fca5a5';
     ctx.beginPath();
