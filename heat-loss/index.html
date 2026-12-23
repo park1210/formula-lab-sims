@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>실내 열손실 시뮬레이터 | 쓸데없이 과학적</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#f8fafc;color:#0f172a;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  .app{display:flex;flex-direction:column;height:100dvh;width:100%;background:#ffffff}
+
+  /* 상단 컨트롤 */
+  .controls{
+    padding:10px 14px 8px;
+    border-bottom:1px solid #e2e8f0;
+    background:#f8fafc;
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+    flex:0 0 auto;
+  }
+  .sliders{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+  }
+  .ctrl{display:flex;flex-direction:column;gap:3px}
+  .ctrl label{
+    display:flex;justify-content:space-between;align-items:baseline;
+    font-size:11.5px;font-weight:700;color:#334155;
+  }
+  .ctrl label b{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+  .ctrl label b.hot{color:#ea580c}
+  .ctrl label b.hum{color:#0284c7}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;background:#cbd5e1;outline:none;margin:2px 0;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.28);
+  }
+  #boiler::-webkit-slider-thumb{background:#ea580c}
+  #humidity::-webkit-slider-thumb{background:#0284c7}
+  #boiler::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#ea580c;border:2px solid #fff}
+  #humidity::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#0284c7;border:2px solid #fff}
+
+  .toggles{
+    display:flex;gap:6px;flex-wrap:wrap;align-items:center;
+  }
+  .chip{
+    appearance:none;border:1px solid #cbd5e1;background:#fff;color:#475569;
+    font-family:inherit;font-size:11.5px;font-weight:700;
+    padding:4px 10px;border-radius:999px;cursor:pointer;
+    transition:all .15s;display:inline-flex;align-items:center;gap:4px;
+  }
+  .chip.on{
+    background:#0f172a;border-color:#0f172a;color:#fff;
+  }
+  .chip.reset{margin-left:auto;font-size:11px;color:#64748b;border-color:#e2e8f0;background:#f1f5f9}
+  .chip.reset:hover{background:#e2e8f0;color:#0f172a}
+
+  /* 중앙 캔버스 */
+  .stage{
+    position:relative;
+    flex:1 1 auto;
+    min-height:190px;
+    background:#e2e8f0;
+    overflow:hidden;
+  }
+  canvas{display:block;width:100%;height:100%}
+  .badge-out{
+    position:absolute;top:10px;left:10px;
+    background:rgba(15,23,42,.68);color:#e0f2fe;
+    font-size:11px;font-weight:700;padding:4px 8px;border-radius:8px;
+    backdrop-filter:blur(4px);pointer-events:none;
+  }
+  .badge-in{
+    position:absolute;top:10px;right:10px;
+    background:rgba(255,247,237,.88);color:#9a3412;border:1px solid rgba(234,88,12,.25);
+    font-size:11px;font-weight:700;padding:4px 8px;border-radius:8px;
+    backdrop-filter:blur(4px);pointer-events:none;
+  }
+
+  /* 하단 결과 대시보드 */
+  .dash{
+    padding:10px 14px 11px;
+    border-top:1px solid #e2e8f0;
+    background:#ffffff;
+    flex:0 0 auto;
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+  }
+  .kpis{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+  }
+  .kpi{
+    background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;
+    padding:6px 8px;display:flex;flex-direction:column;gap:1px;
+  }
+  .kpi .k{font-size:10.5px;color:#64748b;font-weight:700}
+  .kpi .v{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;color:#0f172a;line-height:1.2}
+  .kpi .v span{font-size:11px;font-weight:600;color:#64748b;margin-left:2px}
+  .kpi .sub{font-size:10px;font-weight:700;margin-top:1px}
+  .sub.good{color:#059669}
+  .sub.bad{color:#dc2626}
+  .sub.mid{color:#64748b}
+
+  .bar-wrap{display:flex;flex-direction:column;gap:4px}
+  .bar-head{display:flex;justify-content:space-between;font-size:10.5px;color:#64748b;font-weight:700}
+  .bar-track{height:10px;border-radius:999px;background:#f1f5f9;overflow:hidden;display:flex}
+  .seg{height:100%;transition:width .25s ease}
+  .seg.win{background:#38bdf8}
+  .seg.gap{background:#6366f1}
+  .seg.wall{background:#f59e0b}
+  .legend{display:flex;gap:10px;font-size:10px;color:#64748b;font-weight:600;flex-wrap:wrap}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+
+  .hint{
+    font-size:10.5px;color:#475569;line-height:1.4;
+    background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:5px 8px;
+  }
+
+  @media (max-width:480px){
+    .sliders{grid-template-columns:1fr;gap:6px}
+    .kpi .v{font-size:14.5px}
+    .controls{padding:8px 12px 6px}
+    .dash{padding:8px 12px 9px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="controls">
+    <div class="sliders">
+      <div class="ctrl">
+        <label for="boiler"><span>🔥 보일러 설정 온도</span><b id="boilerVal" class="hot">22°C</b></label>
+        <input id="boiler" type="range" min="18" max="26" step="1" value="22" />
+      </div>
+      <div class="ctrl">
+        <label for="humidity"><span>💧 실내 습도 (가습기)</span><b id="humVal" class="hum">30%</b></label>
+        <input id="humidity" type="range" min="20" max="65" step="5" value="30" />
+      </div>
+    </div>
+    <div class="toggles">
+      <button type="button" class="chip" id="btnBubble" aria-pressed="false">🫧 뽁뽁이</button>
+      <button type="button" class="chip" id="btnCurtain" aria-pressed="false">🪟 암막 커튼</button>
+      <button type="button" class="chip" id="btnSeal" aria-pressed="false">🛡️ 문풍지</button>
+      <button type="button" class="chip reset" id="btnReset">초기화</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="scene"></canvas>
+    <div class="badge-out">바깥 기온 -5°C</div>
+    <div class="badge-in" id="roomBadge">실내 22°C · 습도 30%</div>
+  </div>
+
+  <div class="dash">
+    <div class="kpis">
+      <div class="kpi">
+        <span class="k">총 열손실</span>
+        <span class="v"><span id="lossW" style="font-size:inherit;color:inherit;font-weight:800;margin:0">0</span><span>W</span></span>
+        <span class="sub mid" id="lossDelta">기준 100%</span>
+      </div>
+      <div class="kpi">
+        <span class="k">체감 쾌적 온도</span>
+        <span class="v"><span id="feelT" style="font-size:inherit;color:inherit;font-weight:800;margin:0">0</span><span>°C</span></span>
+        <span class="sub mid" id="feelSub">냉복사 반영</span>
+      </div>
+      <div class="kpi">
+        <span class="k">난방비 지수</span>
+        <span class="v"><span id="costIdx" style="font-size:inherit;color:inherit;font-weight:800;margin:0">100</span><span>pt</span></span>
+        <span class="sub mid" id="costSub">기준 대비</span>
+      </div>
+    </div>
+
+    <div class="bar-wrap">
+      <div class="bar-head"><span>열이 새는 경로 비중</span><span id="winShareTxt"></span></div>
+      <div class="bar-track">
+        <div class="seg win" id="segWin" style="width:45%"></div>
+        <div class="seg gap" id="segGap" style="width:30%"></div>
+        <div class="seg wall" id="segWall" style="width:25%"></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:#38bdf8"></i>창문 유리 (<span id="wWin">0</span>W)</span>
+        <span><i style="background:#6366f1"></i>틈새 바람 (<span id="wGap">0</span>W)</span>
+        <span><i style="background:#f59e0b"></i>벽·천장·바닥 (<span id="wWall">0</span>W)</span>
+      </div>
+    </div>
+
+    <div class="hint" id="hintBox">보일러 온도를 올리거나, 뽁뽁이·커튼·문풍지와 가습기를 켜서 비교해 보세요.</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const OUT_T = -5;          // 바깥 기온 (°C)
+  const WIN_AREA = 6.0;      // 창문 면적 (m²)
+  const BASE_U_WIN = 2.8;    // 일반 복층창 근사 열관류율 (W/m²·K)
+  const BASE_UA_GAP = 14.0;  // 틈새 침기 열손실 계수 (W/K)
+  const UA_WALL = 18.0;      // 벽·천장·바닥 기본 열손실 계수 (W/K)
+
+  const state = {
+    boiler: 22,
+    humidity: 30,
+    bubble: false,
+    curtain: false,
+    seal: false,
+  };
+
+  function calcMetrics(s) {
+    const dT = s.boiler - OUT_T;
+    let uWin = BASE_U_WIN;
+    if (s.bubble) uWin *= 0.68;   // 뽁뽁이: 공기층으로 약 32% 저감(단순화 모델)
+    if (s.curtain) uWin *= 0.72;  // 암막 커튼: 대류·복사 차단 약 28% 저감
+    const lossWin = WIN_AREA * uWin * dT;
+
+    let uaGap = BASE_UA_GAP;
+    if (s.seal) uaGap *= 0.35;    // 문풍지: 틈새 바람 약 65% 차단
+    if (s.curtain) uaGap *= 0.85; // 커튼: 실내측 기류 완화
+    const lossGap = uaGap * dT;
+
+    const lossWall = UA_WALL * dT;
+    const totalW = lossWin + lossGap + lossWall;
+
+    // 체감 온도 근사: 습도 효과(30% 기준, 50%에서 약 +1.1°C) - 차가운 창문 냉복사/외풍 손실
+    const humBoost = (s.humidity - 30) * 0.055;
+    const chillPenalty = (uWin / BASE_U_WIN) * 1.45 + (uaGap / BASE_UA_GAP) * 1.15 - 0.55;
+    const feelT = s.boiler + humBoost - chillPenalty;
+
+    return { dT, lossWin, lossGap, lossWall, totalW, feelT, uWin, uaGap };
+  }
+
+  const base = calcMetrics({ boiler: 22, humidity: 30, bubble: false, curtain: false, seal: false });
+
+  // DOM
+  const elBoiler = document.getElementById('boiler');
+  const elHum = document.getElementById('humidity');
+  const elBoilerVal = document.getElementById('boilerVal');
+  const elHumVal = document.getElementById('humVal');
+  const btnBubble = document.getElementById('btnBubble');
+  const btnCurtain = document.getElementById('btnCurtain');
+  const btnSeal = document.getElementById('btnSeal');
+  const btnReset = document.getElementById('btnReset');
+  const roomBadge = document.getElementById('roomBadge');
+  const lossW = document.getElementById('lossW');
+  const lossDelta = document.getElementById('lossDelta');
+  const feelT = document.getElementById('feelT');
+  const feelSub = document.getElementById('feelSub');
+  const costIdx = document.getElementById('costIdx');
+  const costSub = document.getElementById('costSub');
+  const segWin = document.getElementById('segWin');
+  const segGap = document.getElementById('segGap');
+  const segWall = document.getElementById('segWall');
+  const wWin = document.getElementById('wWin');
+  const wGap = document.getElementById('wGap');
+  const wWall = document.getElementById('wWall');
+  const winShareTxt = document.getElementById('winShareTxt');
+  const hintBox = document.getElementById('hintBox');
+
+  let cur = calcMetrics(state);
+
+  function updateUI() {
+    elBoilerVal.textContent = state.boiler + '°C';
+    elHumVal.textContent = state.humidity + '%';
+    roomBadge.textContent = `실내 ${state.boiler}°C · 습도 ${state.humidity}%`;
+
+    btnBubble.classList.toggle('on', state.bubble);
+    btnBubble.setAttribute('aria-pressed', String(state.bubble));
+    btnCurtain.classList.toggle('on', state.curtain);
+    btnCurtain.setAttribute('aria-pressed', String(state.curtain));
+    btnSeal.classList.toggle('on', state.seal);
+    btnSeal.setAttribute('aria-pressed', String(state.seal));
+
+    cur = calcMetrics(state);
+    const total = Math.round(cur.totalW);
+    const idx = Math.round((cur.totalW / base.totalW) * 100);
+    const diffPct = idx - 100;
+
+    lossW.textContent = total.toLocaleString();
+    if (diffPct < -1) {
+      lossDelta.textContent = `기준 대비 ${Math.abs(diffPct)}% 절감`;
+      lossDelta.className = 'sub good';
+      costSub.textContent = `${diffPct}% 절약`;
+      costSub.className = 'sub good';
+    } else if (diffPct > 1) {
+      lossDelta.textContent = `기준 대비 +${diffPct}% 증가`;
+      lossDelta.className = 'sub bad';
+      costSub.textContent = `+${diffPct}% 증가`;
+      costSub.className = 'sub bad';
+    } else {
+      lossDelta.textContent = '기준 상태';
+      lossDelta.className = 'sub mid';
+      costSub.textContent = '기준(22°C·맨유리)';
+      costSub.className = 'sub mid';
+    }
+
+    feelT.textContent = cur.feelT.toFixed(1);
+    const fDiff = cur.feelT - base.feelT;
+    if (fDiff > 0.25) {
+      feelSub.textContent = `기준보다 +${fDiff.toFixed(1)}°C 따뜻`;
+      feelSub.className = 'sub good';
+    } else if (fDiff < -0.25) {
+      feelSub.textContent = `기준보다 ${fDiff.toFixed(1)}°C 서늘`;
+      feelSub.className = 'sub bad';
+    } else {
+      feelSub.textContent = '냉복사·습도 반영';
+      feelSub.className = 'sub mid';
+    }
+
+    costIdx.textContent = idx;
+
+    const pWin = (cur.lossWin / cur.totalW) * 100;
+    const pGap = (cur.lossGap / cur.totalW) * 100;
+    const pWall = Math.max(0, 100 - pWin - pGap);
+    segWin.style.width = pWin.toFixed(1) + '%';
+    segGap.style.width = pGap.toFixed(1) + '%';
+    segWall.style.width = pWall.toFixed(1) + '%';
+    wWin.textContent = Math.round(cur.lossWin);
+    wGap.textContent = Math.round(cur.lossGap);
+    wWall.textContent = Math.round(cur.lossWall);
+    winShareTxt.textContent = `창+틈새 ${Math.round(pWin + pGap)}%`;
+
+    if (state.bubble && state.curtain && state.seal && state.boiler <= 21 && state.humidity >= 45) {
+      hintBox.innerHTML = '💡 <b>알짜 조합!</b> 보일러는 낮췄는데도 체감 온도는 비슷하거나 높고, 난방비 지수는 크게 내려갔어요.';
+    } else if (state.boiler >= 24 && !state.bubble && !state.curtain && !state.seal) {
+      hintBox.innerHTML = '⚠️ <b>밑 빠진 독 효과:</b> 단열 없이 보일러만 올리면 실내·외 온도 차가 커져 창문과 틈새로 빠져나가는 열이 급증해요.';
+    } else if (state.humidity >= 50 && !state.bubble && !state.curtain) {
+      hintBox.innerHTML = '💧 <b>습도의 함정:</b> 습도가 올라가면 체감은 조금 따뜻해지지만, 차가운 맨유리에 결로가 생기기 쉬워요.';
+    } else {
+      hintBox.innerHTML = '💡 <b>비교 팁:</b> 보일러를 <b>20°C</b>로 내리고 뽁뽁이·커튼·문풍지 + 습도 50%를 켜서 체감 온도와 난방비 지수를 비교해 보세요.';
+    }
+  }
+
+  elBoiler.addEventListener('input', () => { state.boiler = +elBoiler.value; updateUI(); });
+  elHum.addEventListener('input', () => { state.humidity = +elHum.value; updateUI(); });
+  btnBubble.addEventListener('click', () => { state.bubble = !state.bubble; updateUI(); });
+  btnCurtain.addEventListener('click', () => { state.curtain = !state.curtain; updateUI(); });
+  btnSeal.addEventListener('click', () => { state.seal = !state.seal; updateUI(); });
+  btnReset.addEventListener('click', () => {
+    state.boiler = 22; state.humidity = 30;
+    state.bubble = false; state.curtain = false; state.seal = false;
+    elBoiler.value = 22; elHum.value = 30;
+    updateUI();
+  });
+
+  // Canvas Setup & Animation
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.parentElement.getBoundingClientRect();
+    W = Math.max(200, Math.floor(rect.width));
+    H = Math.max(160, Math.floor(rect.height));
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const snow = Array.from({ length: 42 }, () => ({
+    x: Math.random(), y: Math.random(), r: 1.2 + Math.random() * 2.2,
+    vy: 0.04 + Math.random() * 0.06, vx: -0.02 + Math.random() * 0.04
+  }));
+  const mists = Array.from({ length: 28 }, () => ({
+    x: Math.random(), y: Math.random(), r: 3 + Math.random() * 6,
+    vy: 0.06 + Math.random() * 0.08, ph: Math.random() * Math.PI * 2
+  }));
+  const heatArrows = Array.from({ length: 18 }, (_, i) => ({
+    t: (i / 18), lane: i % 6, spd: 0.28 + Math.random() * 0.14
+  }));
+  const drafts = Array.from({ length: 12 }, (_, i) => ({
+    t: (i / 12), top: i % 2 === 0, spd: 0.36 + Math.random() * 0.15
+  }));
+  const conv = Array.from({ length: 16 }, () => ({
+    x: Math.random(), y: Math.random(), ph: Math.random() * Math.PI * 2, spd: 0.18 + Math.random() * 0.14
+  }));
+
+  let lastTs = performance.now();
+
+  function draw(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Layout geometry
+    const winX = Math.round(W * 0.30);       // Window wall divider
+    const wallW = 14;
+    const floorY = Math.round(H * 0.78);
+    const ceilY = Math.round(H * 0.11);
+    const winTop = Math.round(H * 0.22);
+    const winBot = Math.round(H * 0.69);
+
+    // 1. Outside winter sky
+    const skyG = ctx.createLinearGradient(0, 0, 0, H);
+    skyG.addColorStop(0, '#0f2744');
+    skyG.addColorStop(0.6, '#1e4268');
+    skyG.addColorStop(1, '#335c81');
+    ctx.fillStyle = skyG;
+    ctx.fillRect(0, 0, winX, H);
+
+    // Snowflakes outside
+    ctx.fillStyle = 'rgba(224,242,254,0.85)';
+    for (const f of snow) {
+      f.y += f.vy * dt * 2.1;
+      f.x += Math.sin(ts * 0.001 + f.r * 5) * 0.015 * dt + f.vx * dt;
+      if (f.y > 1) { f.y = -0.02; f.x = Math.random(); }
+      if (f.x < 0) f.x = 1;
+      if (f.x > 1) f.x = 0;
+      ctx.beginPath();
+      ctx.arc(f.x * (winX - 4), f.y * H, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant snow mound outside
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.moveTo(0, floorY + 8);
+    ctx.quadraticCurveTo(winX * 0.45, floorY - 14, winX, floorY + 4);
+    ctx.lineTo(winX, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Inside room background (warmth scales with boiler temp)
+    const heatNorm = (state.boiler - 18) / 8; // 0..1
+    const rG = ctx.createLinearGradient(winX, floorY, W, ceilY);
+    const warmR = Math.round(252);
+    const warmG = Math.round(244 - heatNorm * 16);
+    const warmB = Math.round(234 - heatNorm * 30);
+    rG.addColorStop(0, `rgb(${warmR},${warmG},${warmB})`);
+    rG.addColorStop(1, '#f1f5f9');
+    ctx.fillStyle = rG;
+    ctx.fillRect(winX, 0, W - winX, H);
+
+    // Subtle cold gradient near bare window
+    if (!state.curtain && !state.bubble) {
+      const cg = ctx.createLinearGradient(winX, 0, winX + W * 0.24, 0);
+      cg.addColorStop(0, 'rgba(56,189,248,0.22)');
+      cg.addColorStop(1, 'rgba(56,189,248,0)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(winX, winTop, W * 0.24, winBot - winTop);
+    }
+
+    // Ceiling & floor slab
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(winX, 0, W - winX, ceilY);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(winX, floorY, W - winX, H - floorY);
+
+    // Wooden floor surface
+    ctx.fillStyle = '#d4a373';
+    ctx.fillRect(winX + wallW * 0.5, floorY - 6, W - winX - wallW * 0.5, 8);
+
+    // Underfloor radiant heating pipes (ondol)
+    const pipeY = floorY + (H - floorY) * 0.44;
+    const pipeStart = winX + 26;
+    const pipeEnd = W - 26;
+    const pipeGlow = 0.25 + heatNorm * 0.75;
+    ctx.save();
+    ctx.strokeStyle = `rgba(234,88,12,${pipeGlow})`;
+    ctx.shadowColor = `rgba(249,115,22,${pipeGlow})`;
+    ctx.shadowBlur = 4 + heatNorm * 12;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    const count = Math.max(4, Math.floor((pipeEnd - pipeStart) / 48));
+    const step = (pipeEnd - pipeStart) / count;
+    for (let i = 0; i <= count; i++) {
+      const px = pipeStart + i * step;
+      ctx.beginPath();
+      ctx.arc(px, pipeY, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgb(255,${Math.round(165 - heatNorm * 70)},${Math.round(80 - heatNorm * 60)})`;
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Rising warm convection curls from floor
+    const convCount = Math.round(6 + heatNorm * 10);
+    for (let i = 0; i < convCount; i++) {
+      const c = conv[i];
+      c.y -= c.spd * dt * (0.65 + heatNorm * 0.65);
+      if (c.y < 0) { c.y = 1; c.x = 0.1 + Math.random() * 0.8; }
+      const cx = winX + 30 + c.x * (W - winX - 60) + Math.sin(ts * 0.002 + c.ph) * 8;
+      const cy = floorY - 12 - (1 - c.y) * (floorY - ceilY - 30);
+      const alpha = Math.sin(c.y * Math.PI) * (0.16 + heatNorm * 0.26);
+      ctx.strokeStyle = `rgba(234,88,12,${alpha.toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 8);
+      ctx.quadraticCurveTo(cx + 5, cy, cx - 2, cy - 10);
+      ctx.stroke();
+    }
+
+    // Exterior wall around window
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(winX - wallW / 2, 0, wallW, winTop);
+    ctx.fillRect(winX - wallW / 2, winBot, wallW, H - winBot);
+
+    // Window frame & glass
+    ctx.fillStyle = 'rgba(186,230,253,0.45)';
+    ctx.fillRect(winX - 3, winTop, 6, winBot - winTop);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(winX - 4, winTop, 8, winBot - winTop);
+
+    // Bubble wrap layer (inside face of glass)
+    if (state.bubble) {
+      ctx.fillStyle = 'rgba(224,242,254,0.85)';
+      ctx.fillRect(winX + 4, winTop + 2, 8, winBot - winTop - 4);
+      ctx.fillStyle = '#fff';
+      for (let by = winTop + 7; by < winBot - 5; by += 9) {
+        ctx.beginPath();
+        ctx.arc(winX + 8, by, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Weatherstrip / draft seal (top & bottom sash joints)
+    if (state.seal) {
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(winX - 6, winTop - 3, 12, 6);
+      ctx.fillRect(winX - 6, winBot - 3, 12, 6);
+    }
+
+    // Thick curtain
+    if (state.curtain) {
+      const cX = winX + (state.bubble ? 17 : 11);
+      ctx.fillStyle = 'rgba(180,83,9,0.82)';
+      ctx.beginPath();
+      ctx.moveTo(cX, winTop - 8);
+      for (let y = winTop - 8; y <= winBot + 16; y += 16) {
+        const wave = Math.sin(y * 0.08) * 3;
+        ctx.lineTo(cX + 10 + wave, y);
+      }
+      ctx.lineTo(cX, winBot + 16);
+      ctx.closePath();
+      ctx.fill();
+      // Curtain rod
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(cX - 4, winTop - 12, 22, 4);
+    }
+
+    // Minimalist cozy sofa/chair on right
+    const sofaX = W - Math.min(130, (W - winX) * 0.34);
+    const sofaW = Math.min(92, (W - winX) * 0.28);
+    ctx.fillStyle = '#e2e8f0';
+    roundRect(ctx, sofaX, floorY - 30, sofaW, 24, 6);
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    roundRect(ctx, sofaX + sofaW - 14, floorY - 52, 14, 46, 5);
+    ctx.fill();
+
+    // Humidifier table + unit + animated mist
+    const humX = winX + (W - winX) * 0.38;
+    const humTop = floorY - 34;
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(humX - 18, floorY - 22, 36, 4);
+    ctx.fillRect(humX - 14, floorY - 18, 3, 12);
+    ctx.fillRect(humX + 11, floorY - 18, 3, 12);
+    ctx.fillStyle = '#38bdf8';
+    roundRect(ctx, humX - 9, humTop - 8, 18, 20, 6);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    roundRect(ctx, humX - 7, humTop - 6, 14, 8, 4);
+    ctx.fill();
+
+    const humNorm = (state.humidity - 20) / 45; // 0..1
+    const mistCount = Math.round(4 + humNorm * 22);
+    for (let i = 0; i < mistCount; i++) {
+      const m = mists[i];
+      m.y += m.vy * dt * (0.8 + humNorm * 1.1);
+      if (m.y > 1) { m.y = 0; m.ph = Math.random() * Math.PI * 2; }
+      const mx = humX + Math.sin(ts * 0.002 + m.ph) * (6 + m.y * 18);
+      const my = humTop - 10 - m.y * (floorY - ceilY) * 0.62;
+      const ma = (1 - m.y) * (0.18 + humNorm * 0.35);
+      ctx.fillStyle = `rgba(186,230,253,${ma.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, m.r * (0.7 + m.y * 1.2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Animated heat-loss arrows escaping OUT through glass
+    const winRatio = cur.lossWin / base.lossWin;
+    const activeHeat = Math.max(2, Math.round(winRatio * heatArrows.length));
+    for (let i = 0; i < activeHeat; i++) {
+      const a = heatArrows[i];
+      a.t += a.spd * dt * (0.6 + winRatio * 0.7);
+      if (a.t > 1) a.t -= 1;
+      const ly = winTop + 20 + (a.lane / 5) * (winBot - winTop - 40);
+      const lx = winX + 42 - a.t * 88;
+      const alpha = Math.sin(a.t * Math.PI) * Math.min(0.95, 0.35 + winRatio * 0.55);
+      ctx.strokeStyle = a.t < 0.45
+        ? `rgba(249,115,22,${alpha.toFixed(3)})`
+        : `rgba(56,189,248,${alpha.toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(lx + 14, ly + Math.sin(ts * 0.008 + a.lane) * 2.5);
+      ctx.lineTo(lx, ly);
+      ctx.lineTo(lx + 5, ly - 3.5);
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(lx + 5, ly + 3.5);
+      ctx.stroke();
+    }
+
+    // Animated cold draft arrows sneaking IN through gaps
+    const gapRatio = cur.lossGap / base.lossGap;
+    const activeDraft = Math.max(1, Math.round(gapRatio * drafts.length));
+    for (let i = 0; i < activeDraft; i++) {
+      const d = drafts[i];
+      d.t += d.spd * dt * (0.5 + gapRatio * 0.8);
+      if (d.t > 1) d.t -= 1;
+      const dy = d.top ? winTop + 2 : winBot - 2;
+      const dx = winX - 18 + d.t * 78;
+      const alpha = Math.sin(d.t * Math.PI) * (0.2 + gapRatio * 0.7);
+      ctx.strokeStyle = `rgba(99,102,241,${alpha.toFixed(3)})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(dx - 12, dy);
+      ctx.lineTo(dx, dy);
+      ctx.lineTo(dx - 4.5, dy - 3);
+      ctx.moveTo(dx, dy);
+      ctx.lineTo(dx - 4.5, dy + 3);
+      ctx.stroke();
+    }
+
+    requestAnimationFrame(draw);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  updateUI();
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

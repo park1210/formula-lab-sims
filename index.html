@@ -27,6 +27,7 @@
   .thumb{position:relative;height:132px;overflow:hidden}
   .thumb.rain{background:linear-gradient(160deg,#0a1b33,#173a63 60%,#1d3f66)}
   .thumb.shock{background:linear-gradient(160deg,#1b2434,#2b2a3d 55%,#3a2430)}
+  .thumb.heat{background:linear-gradient(160deg,#1e3a5f 0%,#334155 45%,#9a3412 100%)}
   .thumb .ico{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;opacity:.92}
   .thumb .rainlines{position:absolute;inset:-20%;background-image:repeating-linear-gradient(102deg,rgba(186,230,253,.55) 0 1.5px,transparent 1.5px 17px);animation:fall 1.2s linear infinite;opacity:.5}
   @keyframes fall{to{transform:translate(-14px,26px)}}
@@ -35,12 +36,14 @@
   .body{padding:16px 18px 18px}
   .kicker{font-size:10.5px;font-weight:800;letter-spacing:.13em;color:#2563eb;margin-bottom:5px}
   .kicker.violet{color:#7c3aed}
+  .kicker.amber{color:#ea580c}
   .body h2{font-size:17px;margin:0 0 6px;letter-spacing:-.02em;font-weight:800}
   .body p{font-size:12.8px;line-height:1.62;color:#64748b;margin:0 0 12px}
   .meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
   .pill{font-size:10.5px;font-weight:700;color:#475569;background:#f1f5f9;border-radius:999px;padding:3px 8px}
   .go{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:800;color:#2563eb}
   .violet .go{color:#7c3aed}
+  .amber .go{color:#ea580c}
   footer{margin-top:34px;font-size:11.5px;color:#94a3b8;line-height:1.7}
   footer a{color:#64748b;text-decoration:none;border-bottom:1px solid #cbd5e1}
 </style>
@@ -76,6 +79,19 @@
         <h2>문고리를 잡을 때 왜 찌릿할까?</h2>
         <p>옷 소재와 습도, 문지른 횟수를 바꾸고 손끝을 문고리에 끌어다 대 보세요. 전압이 쌓이고, 임계 거리에서 불꽃이 튑니다.</p>
         <div class="meta"><span class="pill">6가지 소재 조합</span><span class="pill">습도 15~70%</span><span class="pill">드래그 방전</span></div>
+        <span class="go">실험실 열기 →</span>
+      </div>
+    </a>
+
+    <a class="lab amber" href="heat-loss/">
+      <div class="thumb heat">
+        <div class="ico">🔥</div>
+      </div>
+      <div class="body">
+        <div class="kicker amber">HEAT LOSS LAB</div>
+        <h2>보일러 세게 틀기 vs 가습기·커튼</h2>
+        <p>보일러 온도, 실내 습도, 뽁뽁이·암막 커튼·문풍지를 바꿔 보며 창문·틈새 열손실(W)과 체감 쾌적 온도를 비교해 보세요.</p>
+        <div class="meta"><span class="pill">보일러 18~26°C</span><span class="pill">습도 20~65%</span><span class="pill">단열 토글 3종</span></div>
         <span class="go">실험실 열기 →</span>
       </div>
     </a>
