@@ -385,6 +385,18 @@
 
   let lastTs = performance.now();
 
+  // B안 이미지 에셋(투명 PNG) — 로드 전에는 아래 벡터 도형 fallback으로 그린다
+  const armchairImg = new Image();
+  const humidifierImg = new Image();
+  let armchairReady = false, humidifierReady = false;
+  armchairImg.onload = () => { armchairReady = true; };
+  humidifierImg.onload = () => { humidifierReady = true; };
+  armchairImg.src = 'armchair.png';
+  humidifierImg.src = 'humidifier.png';
+  const HUM_ASPECT = 283 / 360;          // humidifier.png 가로/세로
+  const HUM_NOZZLE_NX = 0.449;            // 상단 배출구(노즐 슬롯) 중심 — 이미지 기준 정규화 좌표
+  const HUM_NOZZLE_NY = 0.076;
+
   function draw(ts) {
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
@@ -549,42 +561,92 @@
       ctx.fillRect(cX - 4, winTop - 12, 22, 4);
     }
 
-    // Minimalist cozy sofa/chair on right
-    const sofaX = W - Math.min(130, (W - winX) * 0.34);
-    const sofaW = Math.min(92, (W - winX) * 0.28);
-    ctx.fillStyle = '#e2e8f0';
-    roundRect(ctx, sofaX, floorY - 30, sofaW, 24, 6);
-    ctx.fill();
-    ctx.fillStyle = '#cbd5e1';
-    roundRect(ctx, sofaX + sofaW - 14, floorY - 52, 14, 46, 5);
-    ctx.fill();
+    const roomW = W - winX;
+    const roomH = floorY - ceilY;
 
-    // Humidifier table + unit + animated mist
-    const humX = winX + (W - winX) * 0.38;
-    const humTop = floorY - 34;
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(humX - 18, floorY - 22, 36, 4);
-    ctx.fillRect(humX - 14, floorY - 18, 3, 12);
-    ctx.fillRect(humX + 11, floorY - 18, 3, 12);
-    ctx.fillStyle = '#38bdf8';
-    roundRect(ctx, humX - 9, humTop - 8, 18, 20, 6);
+    // ── 안락의자 (B안 이미지, 로드 전 벡터 fallback) ──
+    const chairH = Math.min(roomH * 0.56, roomW * 0.36, 210);
+    const chairRight = W - Math.max(8, roomW * 0.045);
+    const chairBase = floorY - 4;           // 나무 바닥선(floorY - 6 .. floorY + 2) 위에 착지
+    if (armchairReady) {
+      const chairW = chairH * (armchairImg.naturalWidth / armchairImg.naturalHeight);
+      const chairX = chairRight - chairW;
+      ctx.save();
+      ctx.fillStyle = 'rgba(120, 72, 30, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(chairX + chairW * 0.5, chairBase + 1, chairW * 0.44, Math.max(2, chairH * 0.04), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(armchairImg, chairX, chairBase - chairH, chairW, chairH);
+      ctx.restore();
+    } else {
+      const sofaX = W - Math.min(130, roomW * 0.34);
+      const sofaW = Math.min(92, roomW * 0.28);
+      ctx.fillStyle = '#e2e8f0';
+      roundRect(ctx, sofaX, floorY - 30, sofaW, 24, 6);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      roundRect(ctx, sofaX + sofaW - 14, floorY - 52, 14, 46, 5);
+      ctx.fill();
+    }
+
+    // ── 나무 협탁 + 가습기 (B안 이미지) + 미스트 ──
+    const humX = winX + roomW * 0.36;
+    const humH = Math.min(roomH * 0.40, 150);
+    const humW = humH * HUM_ASPECT;
+    const tableH = Math.min(roomH * 0.16, 52);
+    const tableW = humW * 1.24;
+    const tableTopY = floorY - 4 - tableH;
+    const tableThick = Math.max(3, roomH * 0.024);
+    const legW = Math.max(2.5, tableW * 0.055);
+    ctx.fillStyle = '#7c3a06';
+    ctx.fillRect(humX - tableW * 0.36, tableTopY + tableThick, legW, tableH - tableThick);
+    ctx.fillRect(humX + tableW * 0.36 - legW, tableTopY + tableThick, legW, tableH - tableThick);
+    ctx.fillStyle = '#b45309';
+    roundRect(ctx, humX - tableW / 2, tableTopY, tableW, tableThick, tableThick * 0.6);
     ctx.fill();
-    ctx.fillStyle = '#f8fafc';
-    roundRect(ctx, humX - 7, humTop - 6, 14, 8, 4);
-    ctx.fill();
+    ctx.fillStyle = 'rgba(253, 230, 190, 0.45)';
+    ctx.fillRect(humX - tableW / 2 + 2, tableTopY + 0.8, tableW - 4, Math.max(1, tableThick * 0.32));
+
+    let mistX = humX;
+    let mistY = tableTopY - humH * 0.9;
+    let mistScale = 1;
+    if (humidifierReady) {
+      const humImgTop = tableTopY - humH + 1;
+      ctx.save();
+      ctx.fillStyle = 'rgba(60, 30, 10, 0.20)';
+      ctx.beginPath();
+      ctx.ellipse(humX, tableTopY + tableThick * 0.4, humW * 0.42, Math.max(1.5, humH * 0.035), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(humidifierImg, humX - humW / 2, humImgTop, humW, humH);
+      ctx.restore();
+      mistX = humX - humW / 2 + humW * HUM_NOZZLE_NX;   // 상단 배출구에서 미스트 시작
+      mistY = humImgTop + humH * HUM_NOZZLE_NY;
+      mistScale = humH / 78;
+    } else {
+      ctx.fillStyle = '#38bdf8';
+      roundRect(ctx, humX - 9, tableTopY - humH + 6, 18, humH - 6, 6);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      roundRect(ctx, humX - 7, tableTopY - humH + 8, 14, 8, 4);
+      ctx.fill();
+      mistX = humX;
+      mistY = tableTopY - humH + 2;
+      mistScale = 0.6;
+    }
 
     const humNorm = (state.humidity - 20) / 45; // 0..1
     const mistCount = Math.round(4 + humNorm * 22);
+    const mistRise = Math.max(24, Math.min(roomH * 0.62, mistY - ceilY - 10));  // 천장을 뚫지 않게
     for (let i = 0; i < mistCount; i++) {
       const m = mists[i];
       m.y += m.vy * dt * (0.8 + humNorm * 1.1);
       if (m.y > 1) { m.y = 0; m.ph = Math.random() * Math.PI * 2; }
-      const mx = humX + Math.sin(ts * 0.002 + m.ph) * (6 + m.y * 18);
-      const my = humTop - 10 - m.y * (floorY - ceilY) * 0.62;
+      const mx = mistX + Math.sin(ts * 0.002 + m.ph) * (humW * 0.10 + m.y * humW * 0.30);
+      const my = mistY - m.y * mistRise;
       const ma = (1 - m.y) * (0.18 + humNorm * 0.35);
       ctx.fillStyle = `rgba(186,230,253,${ma.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(mx, my, m.r * (0.7 + m.y * 1.2), 0, Math.PI * 2);
+      ctx.arc(mx, my, m.r * (0.7 + m.y * 1.2) * mistScale, 0, Math.PI * 2);
       ctx.fill();
     }
 
