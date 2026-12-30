@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>어는점 내림·제설 시뮬레이터 | 쓸데없이 과학적</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#f8fafc;color:#0f172a;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  .app{display:flex;flex-direction:column;height:100dvh;width:100%;background:#ffffff}
+
+  .controls{
+    padding:9px 14px 8px;
+    border-bottom:1px solid #e2e8f0;
+    background:#f8fafc;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    flex:0 0 auto;
+  }
+  .agent-row{
+    display:flex;gap:5px;flex-wrap:wrap;align-items:center;
+  }
+  .chip{
+    appearance:none;border:1px solid #cbd5e1;background:#fff;color:#475569;
+    font-family:inherit;font-size:11.5px;font-weight:700;
+    padding:4px 9px;border-radius:999px;cursor:pointer;
+    transition:all .15s;display:inline-flex;align-items:center;gap:3px;
+  }
+  .chip.on[data-agent="none"]{background:#334155;border-color:#334155;color:#fff}
+  .chip.on[data-agent="nacl"]{background:#0284c7;border-color:#0284c7;color:#fff}
+  .chip.on[data-agent="cacl2"]{background:#ea580c;border-color:#ea580c;color:#fff}
+  .chip.on[data-agent="wet"]{background:#7c3aed;border-color:#7c3aed;color:#fff}
+  .chip.reset{margin-left:auto;font-size:10.5px;color:#64748b;border-color:#e2e8f0;background:#f1f5f9;padding:3px 8px}
+
+  .sliders{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:10px;
+  }
+  @media (max-width:520px){
+    .sliders{grid-template-columns:1fr 1fr;gap:7px 10px}
+    .sliders .ctrl:last-child{grid-column:1 / -1}
+  }
+  .ctrl{display:flex;flex-direction:column;gap:2px}
+  .ctrl label{
+    display:flex;justify-content:space-between;align-items:baseline;
+    font-size:11px;font-weight:700;color:#334155;
+  }
+  .ctrl label b{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+  b.cold{color:#0284c7}
+  b.dose{color:#ea580c}
+  b.car{color:#059669}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:999px;background:#cbd5e1;outline:none;margin:2px 0;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.28);
+  }
+  #temp::-webkit-slider-thumb{background:#0284c7}
+  #dose::-webkit-slider-thumb{background:#ea580c}
+  #traffic::-webkit-slider-thumb{background:#059669}
+  #temp::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#0284c7;border:2px solid #fff}
+  #dose::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#ea580c;border:2px solid #fff}
+  #traffic::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#059669;border:2px solid #fff}
+
+  .stage{
+    position:relative;
+    flex:1 1 auto;
+    min-height:190px;
+    background:#0f172a;
+    overflow:hidden;
+  }
+  canvas{display:block;width:100%;height:100%}
+  .badge-status{
+    position:absolute;top:9px;right:10px;
+    background:rgba(15,23,42,.74);color:#f8fafc;border:1px solid rgba(255,255,255,.16);
+    font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;
+    backdrop-filter:blur(4px);pointer-events:none;
+  }
+  .badge-note{
+    position:absolute;bottom:8px;left:10px;
+    background:rgba(15,23,42,.66);color:#e2e8f0;
+    font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:8px;
+    backdrop-filter:blur(4px);pointer-events:none;
+  }
+
+  .dash{
+    padding:9px 14px 10px;
+    border-top:1px solid #e2e8f0;
+    background:#ffffff;
+    flex:0 0 auto;
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+  }
+  .kpis{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:7px;
+  }
+  .kpi{
+    background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;
+    padding:6px 8px;display:flex;flex-direction:column;gap:1px;
+  }
+  .kpi .k{font-size:10px;color:#64748b;font-weight:700}
+  .kpi .v{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:#0f172a;line-height:1.2}
+  .kpi .v span{font-size:10.5px;font-weight:600;color:#64748b;margin-left:2px}
+  .kpi .sub{font-size:9.5px;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .good{color:#059669}
+  .warn{color:#d97706}
+  .bad{color:#dc2626}
+  .mid{color:#64748b}
+
+  .cmp{display:flex;flex-direction:column;gap:4px}
+  .cmp-row{display:grid;grid-template-columns:72px 1fr 40px;align-items:center;gap:7px;font-size:10.5px;font-weight:700;color:#334155}
+  .cmp-track{height:8px;background:#f1f5f9;border-radius:999px;overflow:hidden}
+  .cmp-fill{height:100%;border-radius:999px;transition:width .25s ease}
+  .cmp-fill.nacl{background:#0284c7}
+  .cmp-fill.cacl2{background:#ea580c}
+  .cmp-fill.wet{background:#7c3aed}
+  .cmp-pct{text-align:right;font-variant-numeric:tabular-nums;color:#475569}
+  .foot-note{font-size:9.5px;color:#94a3b8;line-height:1.35}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="controls">
+    <div class="agent-row">
+      <button class="chip" data-agent="none">없음</button>
+      <button class="chip" data-agent="nacl">소금 (NaCl)</button>
+      <button class="chip on" data-agent="cacl2">염화칼슘 (CaCl₂)</button>
+      <button class="chip" data-agent="wet">습염식 (7:3)</button>
+      <button class="chip reset" id="btnReset">초기화</button>
+    </div>
+    <div class="sliders">
+      <div class="ctrl">
+        <label><span>노면 기온</span><b class="cold" id="lblTemp">-8°C</b></label>
+        <input type="range" id="temp" min="-25" max="0" step="1" value="-8" />
+      </div>
+      <div class="ctrl">
+        <label><span>살포량</span><b class="dose" id="lblDose">40 g/m²</b></label>
+        <input type="range" id="dose" min="0" max="120" step="5" value="40" />
+      </div>
+      <div class="ctrl">
+        <label><span>차량 통행량</span><b class="car" id="lblTraffic">300 대/시</b></label>
+        <input type="range" id="traffic" min="0" max="1200" step="50" value="300" />
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="badge-status" id="badgeStatus">제설 진행 중</div>
+    <div class="badge-note" id="badgeNote">확대경: 물 분자 격자에 끼어드는 이온</div>
+  </div>
+
+  <div class="dash">
+    <div class="kpis">
+      <div class="kpi">
+        <div class="k">예상 용액 어는점</div>
+        <div class="v" id="kpiFp">-18.4<span>°C</span></div>
+        <div class="sub mid" id="kpiFpSub">공융점 -51°C</div>
+      </div>
+      <div class="kpi">
+        <div class="k">예상 제설률</div>
+        <div class="v" id="kpiMelt">74<span>%</span></div>
+        <div class="sub good" id="kpiMeltSub">젖은 노면</div>
+      </div>
+      <div class="kpi">
+        <div class="k">부식·환경 부담</div>
+        <div class="v" id="kpiEnv">42<span>점</span></div>
+        <div class="sub mid" id="kpiEnvSub">보통 수준</div>
+      </div>
+    </div>
+
+    <div class="cmp">
+      <div class="cmp-row">
+        <span>소금 (NaCl)</span>
+        <div class="cmp-track"><div class="cmp-fill nacl" id="barNacl" style="width:40%"></div></div>
+        <span class="cmp-pct" id="pctNacl">40%</span>
+      </div>
+      <div class="cmp-row">
+        <span>염화칼슘</span>
+        <div class="cmp-track"><div class="cmp-fill cacl2" id="barCacl2" style="width:74%"></div></div>
+        <span class="cmp-pct" id="pctCacl2">74%</span>
+      </div>
+      <div class="cmp-row">
+        <span>습염식 7:3</span>
+        <div class="cmp-track"><div class="cmp-fill wet" id="barWet" style="width:65%"></div></div>
+        <span class="cmp-pct" id="pctWet">65%</span>
+      </div>
+    </div>
+    <div class="foot-note">※ 이해를 돕는 단순화 교육 모형입니다. 실제 도로에서는 눈의 두께·풍속·일사량·교량 구조에 따라 달라집니다(기준: 한국도로공사·FHWA 공융점 및 실용 한계).</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+
+  const tempEl = document.getElementById('temp');
+  const doseEl = document.getElementById('dose');
+  const trafficEl = document.getElementById('traffic');
+  const lblTemp = document.getElementById('lblTemp');
+  const lblDose = document.getElementById('lblDose');
+  const lblTraffic = document.getElementById('lblTraffic');
+  const badgeStatus = document.getElementById('badgeStatus');
+  const badgeNote = document.getElementById('badgeNote');
+
+  const kpiFp = document.getElementById('kpiFp');
+  const kpiFpSub = document.getElementById('kpiFpSub');
+  const kpiMelt = document.getElementById('kpiMelt');
+  const kpiMeltSub = document.getElementById('kpiMeltSub');
+  const kpiEnv = document.getElementById('kpiEnv');
+  const kpiEnvSub = document.getElementById('kpiEnvSub');
+
+  const barNacl = document.getElementById('barNacl');
+  const barCacl2 = document.getElementById('barCacl2');
+  const barWet = document.getElementById('barWet');
+  const pctNacl = document.getElementById('pctNacl');
+  const pctCacl2 = document.getElementById('pctCacl2');
+  const pctWet = document.getElementById('pctWet');
+
+  const chips = Array.from(document.querySelectorAll('.chip[data-agent]'));
+  const btnReset = document.getElementById('btnReset');
+
+  let state = {
+    agent: 'cacl2',
+    temp: -8,
+    dose: 40,
+    traffic: 300
+  };
+
+  function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+
+  // 교육용 단순화 물리 모델 (FHWA/한국도로공사 수치 반영)
+  // 공융점: NaCl -21°C(농도 23%), CaCl2 -51°C(농도 30%), 습염식(고체소금70 + 30% CaCl2용액30) 실효 약 -28°C
+  // 실용 한계: NaCl 약 -9°C, CaCl2 약 -29°C, 습염식 약 -16°C
+  function calcAgent(agent, temp, dose, traffic){
+    if(agent === 'none' || dose <= 0){
+      const fp = 0;
+      const wheelOnly = temp > -2 ? clamp((traffic/1200)*18, 0, 18) : clamp((traffic/1200)*6, 0, 6);
+      return { fp, eutectic: 0, melt: Math.round(wheelOnly), env: 0, ions: 0, exo: false, fpLabel: '0.0' };
+    }
+    const spec = {
+      nacl:  { eutectic: -21, optDose: 55, practical: -9,  ions: 2, exo: false, envMul: 0.85, baseSpeed: 0.78 },
+      cacl2: { eutectic: -51, optDose: 45, practical: -29, ions: 3, exo: true,  envMul: 1.15, baseSpeed: 1.10 },
+      wet:   { eutectic: -28, optDose: 50, practical: -16, ions: 2.3, exo: true, envMul: 0.92, baseSpeed: 1.05 }
+    }[agent];
+
+    // 농도 포화(과다 살포 시 더 내려가지 않음, 염화칼슘/소금 포화 이후 소폭 역효과 반영)
+    const ratio = dose / spec.optDose;
+    const effRatio = ratio <= 1 ? Math.pow(ratio, 0.72) : Math.max(0.86, 1 - (ratio - 1) * 0.08);
+    const fp = spec.eutectic * effRatio;
+
+    // 기온 대비 여유도(실용 한계 반영)
+    const margin = temp - fp; // 양수면 어는점보다 따뜻함 → 녹음
+    let chem = 0;
+    if(margin > 0){
+      chem = clamp(margin / 14, 0, 1) * spec.baseSpeed * 78;
+    } else {
+      chem = clamp((margin + 6) / 6, 0, 0.12) * 78;
+    }
+
+    // 실용 한계 아래로 내려가면 소금은 급격히 느려짐
+    if(temp < spec.practical){
+      const penalty = clamp((spec.practical - temp) / 14, 0, 0.78);
+      chem *= (1 - penalty);
+    }
+
+    // 염화칼슘/습염식 초기 발열 용해 + 습기 흡수 보너스
+    const startBonus = spec.exo ? 9 * effRatio : 0;
+
+    // 휠패스 효과(통행량이 많으면 눈·제설제가 잘 섞여 효율 상승, 다만 제설제 부족+혹한이면 다짐눈)
+    let wheelBonus = 0;
+    if(temp > fp - 2 && dose >= 15){
+      wheelBonus = Math.pow(clamp(traffic / 1200, 0, 1), 0.65) * 24;
+    } else {
+      wheelBonus = clamp(traffic / 1200, 0, 1) * 5;
+    }
+
+    const melt = Math.round(clamp(chem + startBonus + wheelBonus, 0, 100));
+    // 부식·환경 부담 점수 (살포량 비례 + 과다 살포 가중)
+    const over = dose > 60 ? (dose - 60) * 0.45 : 0;
+    const env = Math.round(clamp((dose * 0.75 + over) * spec.envMul, 0, 100));
+
+    return {
+      fp,
+      eutectic: spec.eutectic,
+      melt,
+      env,
+      ions: spec.ions,
+      exo: spec.exo,
+      fpLabel: fp.toFixed(1)
+    };
+  }
+
+  let currentRes = calcAgent(state.agent, state.temp, state.dose, state.traffic);
+
+  function updateUI(){
+    lblTemp.textContent = `${state.temp}°C`;
+    lblDose.textContent = `${state.dose} g/m²`;
+    lblTraffic.textContent = `${state.traffic.toLocaleString()} 대/시`;
+
+    chips.forEach(c => c.classList.toggle('on', c.dataset.agent === state.agent));
+
+    currentRes = calcAgent(state.agent, state.temp, state.dose, state.traffic);
+    kpiFp.innerHTML = `${currentRes.fpLabel}<span>°C</span>`;
+    kpiFpSub.textContent = state.agent === 'none' || state.dose === 0 ? '순수 물 0°C' : `공융점 ${currentRes.eutectic}°C`;
+
+    kpiMelt.innerHTML = `${currentRes.melt}<span>%</span>`;
+    if(currentRes.melt >= 75){
+      kpiMeltSub.textContent = '젖은 노면 (양호)';
+      kpiMeltSub.className = 'sub good';
+      badgeStatus.textContent = '💧 잘 녹는 중 (재결빙 주의)';
+    } else if(currentRes.melt >= 40){
+      kpiMeltSub.textContent = '슬러시 혼재';
+      kpiMeltSub.className = 'sub warn';
+      badgeStatus.textContent = '🧊 슬러시 상태 (감속 필요)';
+    } else {
+      kpiMeltSub.textContent = state.traffic >= 600 && state.dose < 20 ? '다져진 눈판 (위험)' : '결빙 유지 (위험)';
+      kpiMeltSub.className = 'sub bad';
+      badgeStatus.textContent = state.temp <= -20 && state.agent === 'nacl' ? '❄️ 소금 한계 초과!' : '⚠️ 결빙 위험';
+    }
+
+    kpiEnv.innerHTML = `${currentRes.env}<span>점</span>`;
+    if(currentRes.env === 0){
+      kpiEnvSub.textContent = '부담 없음';
+      kpiEnvSub.className = 'sub good';
+    } else if(currentRes.env >= 70){
+      kpiEnvSub.textContent = '과다! 부식·환경 주의';
+      kpiEnvSub.className = 'sub bad';
+    } else if(currentRes.env >= 40){
+      kpiEnvSub.textContent = '보통 수준';
+      kpiEnvSub.className = 'sub warn';
+    } else {
+      kpiEnvSub.textContent = '낮은 수준';
+      kpiEnvSub.className = 'sub good';
+    }
+
+    const rNacl = calcAgent('nacl', state.temp, state.dose, state.traffic);
+    const rCacl2 = calcAgent('cacl2', state.temp, state.dose, state.traffic);
+    const rWet = calcAgent('wet', state.temp, state.dose, state.traffic);
+
+    barNacl.style.width = `${rNacl.melt}%`;
+    pctNacl.textContent = `${rNacl.melt}%`;
+    barCacl2.style.width = `${rCacl2.melt}%`;
+    pctCacl2.textContent = `${rCacl2.melt}%`;
+    barWet.style.width = `${rWet.melt}%`;
+    pctWet.textContent = `${rWet.melt}%`;
+
+    if(state.agent === 'cacl2'){
+      badgeNote.textContent = '확대경: Ca²⁺ 1개 + Cl⁻ 2개 (총 3개 이온이 방해 + 발열)';
+    } else if(state.agent === 'nacl'){
+      badgeNote.textContent = '확대경: Na⁺ 1개 + Cl⁻ 1개 (총 2개 이온이 방해)';
+    } else if(state.agent === 'wet'){
+      badgeNote.textContent = '확대경: 소금 결정 + 30% CaCl₂ 수용액 막으로 초기 융빙 가속';
+    } else {
+      badgeNote.textContent = '확대경: 방해 이온 없음 → 물 분자가 0°C에서 바로 얼음 격자 형성';
+    }
+  }
+
+  chips.forEach(c => {
+    c.addEventListener('click', () => { state.agent = c.dataset.agent; updateUI(); });
+  });
+  tempEl.addEventListener('input', () => { state.temp = +tempEl.value; updateUI(); });
+  doseEl.addEventListener('input', () => { state.dose = +doseEl.value; updateUI(); });
+  trafficEl.addEventListener('input', () => { state.traffic = +trafficEl.value; updateUI(); });
+  btnReset.addEventListener('click', () => {
+    state = { agent: 'cacl2', temp: -8, dose: 40, traffic: 300 };
+    tempEl.value = -8; doseEl.value = 40; trafficEl.value = 300;
+    updateUI();
+  });
+
+  // Canvas 애니메이션 객체
+  let W = 600, H = 260, dpr = 1;
+  const flakes = Array.from({length: 65}, () => ({
+    x: Math.random(), y: Math.random(), r: 1 + Math.random()*2.3, s: 0.08 + Math.random()*0.18, drift: (Math.random()-0.5)*0.04
+  }));
+  const splashes = [];
+  const cars = [];
+  let spawnTimer = 0;
+
+  // 확대경 분자
+  const waters = Array.from({length: 14}, (_, i) => ({
+    hx: (i % 4) / 3.4 + 0.08,
+    hy: Math.floor(i / 4) / 3.6 + 0.14,
+    x: Math.random(), y: Math.random(),
+    vx: (Math.random()-0.5)*0.4, vy: (Math.random()-0.5)*0.4
+  }));
+  const ions = Array.from({length: 18}, (_, i) => ({
+    x: Math.random(), y: Math.random(),
+    vx: (Math.random()-0.5)*0.7, vy: (Math.random()-0.5)*0.7,
+    kind: i % 3 === 0 ? 'cat' : 'cl'
+  }));
+
+  function resize(){
+    const rect = cv.parentElement.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(300, rect.width);
+    H = Math.max(180, rect.height);
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  updateUI();
+
+  function drawSkyAndRoad(t){
+    const coldFrac = clamp((-state.temp) / 25, 0, 1);
+    const skyTop = coldFrac > 0.6 ? '#071426' : '#0f2544';
+    const skyBot = coldFrac > 0.6 ? '#1e3a5f' : '#335c81';
+    const horizonY = H * 0.44;
+
+    const grad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    grad.addColorStop(0, skyTop);
+    grad.addColorStop(1, skyBot);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, horizonY);
+
+    // 멀리 눈 덮인 언덕
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    ctx.quadraticCurveTo(W*0.22, horizonY - 34, W*0.48, horizonY - 12);
+    ctx.quadraticCurveTo(W*0.76, horizonY - 40, W, horizonY - 8);
+    ctx.lineTo(W, horizonY);
+    ctx.closePath();
+    ctx.fill();
+
+    // 가로등 불빛
+    for(const lx of [W*0.22, W*0.58, W*0.88]){
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(lx, horizonY);
+      ctx.lineTo(lx, horizonY - 48);
+      ctx.lineTo(lx - 10, horizonY - 48);
+      ctx.stroke();
+
+      const lg = ctx.createRadialGradient(lx - 10, horizonY - 46, 2, lx - 10, horizonY - 46, 52);
+      lg.addColorStop(0, 'rgba(254,243,199,0.58)');
+      lg.addColorStop(1, 'rgba(254,243,199,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lx - 10, horizonY - 46, 52, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    // 도로 갓길(눈밭)
+    ctx.fillStyle = '#dbeafe';
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+
+    // 아스팔트 도로 (멜트율에 따라 검은 아스팔트/젖은 노면/슬러시/눈)
+    const meltFrac = currentRes.melt / 100;
+    const roadTop = horizonY + 12;
+    const roadBot = H - 22;
+
+    const rGrad = ctx.createLinearGradient(0, roadTop, 0, roadBot);
+    rGrad.addColorStop(0, '#1e293b');
+    rGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = rGrad;
+    ctx.fillRect(0, roadTop, W, roadBot - roadTop);
+
+    // 중앙 점선
+    ctx.strokeStyle = 'rgba(250,204,21,0.75)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([24, 18]);
+    ctx.lineDashOffset = (t * 0) % 42;
+    ctx.beginPath();
+    ctx.moveTo(0, (roadTop + roadBot) / 2);
+    ctx.lineTo(W, (roadTop + roadBot) / 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 도로 위 눈 덮임 (녹을수록 투명해지고 바퀴 자국 2줄이 먼저 드러남)
+    const snowAlpha = clamp(1 - meltFrac * 0.92, 0.06, 0.92);
+    ctx.fillStyle = `rgba(226, 232, 240, ${snowAlpha})`;
+    ctx.fillRect(0, roadTop, W, roadBot - roadTop);
+
+    // 휠패스 바퀴 자국 (통행량 > 0이면 타이어 궤적이 먼저 녹아 보임)
+    if(state.traffic > 0){
+      const trackAlpha = clamp((state.traffic / 1000) * (0.28 + meltFrac * 0.6), 0, 0.88);
+      const midY = (roadTop + roadBot) / 2;
+      const laneOffset = (roadBot - roadTop) * 0.24;
+      ctx.fillStyle = `rgba(15, 23, 42, ${trackAlpha})`;
+      for(const ly of [midY - laneOffset - 10, midY - laneOffset + 6, midY + laneOffset - 10, midY + laneOffset + 6]){
+        ctx.fillRect(0, ly, W, 10);
+      }
+    }
+
+    // 젖은 도로 반사광 (잘 녹았을 때)
+    if(meltFrac > 0.45){
+      const sheen = clamp((meltFrac - 0.45) / 0.55, 0, 0.35);
+      ctx.fillStyle = `rgba(147, 197, 253, ${sheen})`;
+      ctx.fillRect(0, roadTop, W, (roadBot - roadTop));
+    }
+
+    // 제설제 알갱이
+    if(state.agent !== 'none' && state.dose > 0){
+      const dots = Math.min(75, Math.round(state.dose * 0.7));
+      for(let i = 0; i < dots; i++){
+        const px = ((i * 97 + 13) % 1000) / 1000 * W;
+        const py = roadTop + 5 + ((i * 53 + 7) % 100) / 100 * (roadBot - roadTop - 10);
+        ctx.beginPath();
+        ctx.arc(px, py, state.agent === 'cacl2' ? 2.1 : 1.7, 0, Math.PI*2);
+        if(state.agent === 'cacl2') ctx.fillStyle = '#fdba74';
+        else if(state.agent === 'wet') ctx.fillStyle = '#c4b5fd';
+        else ctx.fillStyle = '#f8fafc';
+        ctx.fill();
+      }
+      // 발열 용해 은은한 글로우
+      if(currentRes.exo && state.dose >= 15 && meltFrac > 0.25){
+        ctx.fillStyle = `rgba(251, 146, 60, ${0.06 + Math.sin(t*3)*0.025})`;
+        ctx.fillRect(0, roadTop, W, roadBot - roadTop);
+      }
+    }
+
+    return { roadTop, roadBot, horizonY };
+  }
+
+  function drawCar(car, roadTop, roadBot){
+    const midY = (roadTop + roadBot) / 2;
+    const laneOffset = (roadBot - roadTop) * 0.24;
+    const cy = car.lane === 0 ? midY - laneOffset : midY + laneOffset;
+    const cw = 46, ch = 18;
+    const dir = car.lane === 0 ? -1 : 1;
+
+    ctx.save();
+    ctx.translate(car.x, cy);
+    if(dir === -1) ctx.scale(-1, 1);
+
+    // 그림자
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, ch*0.55, cw*0.48, 5, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // 차체
+    ctx.fillStyle = car.color;
+    ctx.beginPath();
+    ctx.roundRect(-cw/2, -ch/2, cw, ch, 5);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.beginPath();
+    ctx.roundRect(-cw*0.26, -ch/2 - 8, cw*0.5, 10, 4);
+    ctx.fill();
+
+    // 유리
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-cw*0.2, -ch/2 - 6, cw*0.38, 6);
+
+    // 헤드라이트
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(cw/2 - 3, -3, 3, 6);
+
+    // 바퀴
+    ctx.fillStyle = '#020617';
+    ctx.beginPath(); ctx.arc(-cw*0.28, ch/2 - 1, 5, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cw*0.28, ch/2 - 1, 5, 0, Math.PI*2); ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawMicroscope(){
+    const mw = Math.min(138, W * 0.32);
+    const mh = Math.min(92, H * 0.39);
+    const mx = 10, my = 10;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.84)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(mx, my, mw, mh, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.roundRect(mx+1, my+1, mw-2, mh-2, 11);
+    ctx.clip();
+
+    // 상단 라벨
+    ctx.fillStyle = 'rgba(226,232,240,0.88)';
+    ctx.font = '700 9.5px Pretendard, sans-serif';
+    ctx.fillText('분자 확대경', mx + 8, my + 14);
+
+    const freezeFactor = clamp(1 - currentRes.melt / 100, 0, 1);
+
+    // 물 분자
+    for(const w of waters){
+      const tx = mx + 12 + w.hx * (mw - 24);
+      const ty = my + 20 + w.hy * (mh - 26);
+      const rx = mx + 12 + w.x * (mw - 24);
+      const ry = my + 20 + w.y * (mh - 26);
+      const x = rx * (1 - freezeFactor) + tx * freezeFactor;
+      const y = ry * (1 - freezeFactor) + ty * freezeFactor;
+
+      if(freezeFactor > 0.55){
+        ctx.strokeStyle = `rgba(125,211,252,${(freezeFactor-0.5)*0.65})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 12, y + 6);
+        ctx.stroke();
+      }
+      ctx.fillStyle = freezeFactor > 0.5 ? '#bae6fd' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(x, y, 4.2, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    // 이온 표시
+    const activeIons = state.agent === 'none' || state.dose === 0 ? 0 :
+      Math.min(ions.length, Math.round((state.dose / 80) * (state.agent === 'cacl2' ? 16 : state.agent === 'wet' ? 12 : 9)));
+    for(let i = 0; i < activeIons; i++){
+      const ion = ions[i];
+      const ix = mx + 10 + ion.x * (mw - 20);
+      const iy = my + 20 + ion.y * (mh - 26);
+      ctx.beginPath();
+      if(ion.kind === 'cat'){
+        ctx.fillStyle = state.agent === 'cacl2' || (state.agent === 'wet' && i % 6 === 0) ? '#fb923c' : '#a78bfa';
+        ctx.arc(ix, iy, 3.8, 0, Math.PI*2);
+      } else {
+        ctx.fillStyle = '#4ade80';
+        ctx.arc(ix, iy, 2.7, 0, Math.PI*2);
+      }
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  function tick(now){
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const t = now / 1000;
+
+    // 분자 움직임
+    for(const w of waters){
+      w.x += w.vx * dt;
+      w.y += w.vy * dt;
+      if(w.x < 0 || w.x > 1) w.vx *= -1;
+      if(w.y < 0 || w.y > 1) w.vy *= -1;
+    }
+    for(const ion of ions){
+      ion.x += ion.vx * dt;
+      ion.y += ion.vy * dt;
+      if(ion.x < 0 || ion.x > 1) ion.vx *= -1;
+      if(ion.y < 0 || ion.y > 1) ion.vy *= -1;
+    }
+
+    // 차량 스폰
+    if(state.traffic > 0){
+      const interval = clamp(360 / state.traffic, 0.28, 3.2);
+      spawnTimer += dt;
+      if(spawnTimer >= interval && cars.length < 14){
+        spawnTimer = 0;
+        const lane = Math.random() < 0.5 ? 0 : 1;
+        cars.push({
+          lane,
+          x: lane === 0 ? W + 30 : -30,
+          v: (lane === 0 ? -1 : 1) * (95 + Math.random()*55),
+          color: ['#ef4444','#3b82f6','#10b981','#f59e0b','#e2e8f0','#8b5cf6'][Math.floor(Math.random()*6)]
+        });
+      }
+    }
+
+    const { roadTop, roadBot } = drawSkyAndRoad(t);
+
+    // 차량 이동 및 물보라
+    for(let i = cars.length - 1; i >= 0; i--){
+      const c = cars[i];
+      c.x += c.v * dt;
+      drawCar(c, roadTop, roadBot);
+      if(currentRes.melt > 25 && Math.random() < 0.35){
+        const midY = (roadTop + roadBot) / 2;
+        const laneOffset = (roadBot - roadTop) * 0.24;
+        const cy = c.lane === 0 ? midY - laneOffset : midY + laneOffset;
+        splashes.push({
+          x: c.x + (c.lane === 0 ? 18 : -18),
+          y: cy + 6,
+          vx: (c.lane === 0 ? 1 : -1) * (25 + Math.random()*30),
+          vy: -12 - Math.random()*18,
+          life: 0.45
+        });
+      }
+      if(c.x < -60 || c.x > W + 60) cars.splice(i, 1);
+    }
+
+    // 물보라
+    for(let i = splashes.length - 1; i >= 0; i--){
+      const p = splashes[i];
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 65 * dt;
+      ctx.fillStyle = `rgba(186,230,253,${clamp(p.life*2, 0, 0.7)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 1.8, 0, Math.PI*2);
+      ctx.fill();
+      if(p.life <= 0) splashes.splice(i, 1);
+    }
+
+    // 눈송이
+    for(const f of flakes){
+      f.y += f.s * dt;
+      f.x += f.drift * dt;
+      if(f.y > 1){ f.y = -0.02; f.x = Math.random(); }
+      if(f.x < 0) f.x = 1;
+      if(f.x > 1) f.x = 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.beginPath();
+      ctx.arc(f.x * W, f.y * H, f.r, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    drawMicroscope();
+
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
