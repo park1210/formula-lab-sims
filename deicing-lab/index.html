@@ -390,8 +390,8 @@
 
   // 배경 이미지(1280×640) 기준 도로 좌표 — 실제 아스팔트 영역(하단 약 27%)에 맞춤
   const BG = { w: 1280, h: 640, roadTop: 439, centerY: 518, roadBot: 611 };
-  // 차량 크기(배경 에셋 좌표계 px, 높이 기준)
-  const CAR_H = 56, TRUCK_H = 76;
+  // 차량 크기(배경 에셋 좌표계 px, 높이 기준) — 제설차가 승용차보다 큼직하게
+  const CAR_H = 52, TRUCK_H = 72;
   const CAR_ASPECT = 520 / 215, TRUCK_ASPECT = 640 / 251;
 
   // Canvas 애니메이션 객체
@@ -443,8 +443,8 @@
     const laneH1 = Math.max(1, roadBot - centerY);
     return {
       s, roadTop, centerY, roadBot, laneH0, laneH1,
-      c0: roadTop + laneH0 * 0.80,   // 위쪽 차선 바퀴 접지선
-      c1: centerY + laneH1 * 0.78    // 아래쪽 차선 바퀴 접지선
+      c0: roadTop + laneH0 * 0.74,   // 위쪽 차선 바퀴 접지선
+      c1: centerY + laneH1 * 0.86    // 아래쪽 차선 바퀴 접지선
     };
   }
   function laneInfo(T){
@@ -840,7 +840,7 @@
       L = drawVectorScene(t);
     }
 
-    // 차량 이동 + 그리기 + 물보라
+    // 차량 이동 + 물보라
     for(let i = cars.length - 1; i >= 0; i--){
       const c = cars[i];
       c.x += c.v * dt;
@@ -848,7 +848,6 @@
       const sz = isTruck ? ts : cs;
       const dir = c.lane === 0 ? -1 : 1;
       const laneY = c.lane === 0 ? L.c0 : L.c1;
-      drawVehicle(c, t, T, L);
       if(currentRes.melt > 25 && Math.random() < 0.35){
         const rearX = c.x - dir * sz.w * 0.24;
         splashes.push({
@@ -862,6 +861,11 @@
       }
       const margin = sz.w / 2 + 16;
       if(c.x < -margin || c.x > W + margin) cars.splice(i, 1);
+    }
+
+    // 차량 그리기: 먼 차선(0)을 먼저, 앞 차선(1)을 나중에
+    for(const lanePass of [0, 1]){
+      for(const c of cars){ if(c.lane === lanePass) drawVehicle(c, t, T, L); }
     }
 
     // 제설차 뒤쪽 살포기에서 떨어지는 제설제 알갱이
