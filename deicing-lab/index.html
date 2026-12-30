@@ -70,7 +70,7 @@
     position:relative;
     flex:1 1 auto;
     min-height:190px;
-    background:#0f172a;
+    background:#050f24;
     overflow:hidden;
   }
   canvas{display:block;width:100%;height:100%}
@@ -376,14 +376,33 @@
     updateUI();
   });
 
+  // ── B안 에셋: 배경·차량 일러스트 (로드 전/실패 시 기존 벡터 드로잉으로 폴백) ──
+  const bgImg = new Image();
+  const carImg = new Image();
+  const truckImg = new Image();
+  let bgReady = false, carReady = false, truckReady = false;
+  bgImg.onload = () => { bgReady = true; };
+  carImg.onload = () => { carReady = true; };
+  truckImg.onload = () => { truckReady = true; };
+  bgImg.src = 'assets/winter-road-bg.jpg';
+  carImg.src = 'assets/car-side.png';
+  truckImg.src = 'assets/plow-truck.png';
+
+  // 배경 이미지(1280×640) 기준 도로 좌표 — 실제 아스팔트 영역(하단 약 27%)에 맞춤
+  const BG = { w: 1280, h: 640, roadTop: 439, centerY: 518, roadBot: 611 };
+  // 차량 크기(배경 에셋 좌표계 px, 높이 기준)
+  const CAR_H = 56, TRUCK_H = 76;
+  const CAR_ASPECT = 520 / 215, TRUCK_ASPECT = 640 / 251;
+
   // Canvas 애니메이션 객체
   let W = 600, H = 260, dpr = 1;
   const flakes = Array.from({length: 65}, () => ({
     x: Math.random(), y: Math.random(), r: 1 + Math.random()*2.3, s: 0.08 + Math.random()*0.18, drift: (Math.random()-0.5)*0.04
   }));
   const splashes = [];
+  const saltBits = [];
   const cars = [];
-  let spawnTimer = 0;
+  let spawnTimer = 0, spawnCount = 0, saltTimer = 0, seeded = false;
 
   // 확대경 분자
   const waters = Array.from({length: 14}, (_, i) => ({
@@ -411,7 +430,91 @@
   resize();
   updateUI();
 
-  function drawSkyAndRoad(t){
+  // 배경을 캔버스에 맞추는 변환: 가로형은 가로를 꽉 채우고 위쪽 하늘만 잘라내며,
+  // 세로형은 하단 고정 + 가로 절반까지 확대하고 남는 위쪽은 밤하늘로 연장한다.
+  function bgTransform(){
+    const base = W / BG.w;
+    const s = (BG.h * base >= H) ? base : Math.min(H / BG.h, W / (BG.w * 0.5));
+    const dw = BG.w * s, dh = BG.h * s;
+    return { s, ox: (W - dw) / 2, oy: H - dh, dw, dh };
+  }
+  function laneInfoFromRoad(roadTop, centerY, roadBot, s){
+    const laneH0 = Math.max(1, centerY - roadTop);
+    const laneH1 = Math.max(1, roadBot - centerY);
+    return {
+      s, roadTop, centerY, roadBot, laneH0, laneH1,
+      c0: roadTop + laneH0 * 0.80,   // 위쪽 차선 바퀴 접지선
+      c1: centerY + laneH1 * 0.78    // 아래쪽 차선 바퀴 접지선
+    };
+  }
+  function laneInfo(T){
+    return laneInfoFromRoad(T.oy + BG.roadTop * T.s, T.oy + BG.centerY * T.s, T.oy + BG.roadBot * T.s, T.s);
+  }
+  function carSize(T){ const h = CAR_H * T.s; return { w: h * CAR_ASPECT, h }; }
+  function truckSize(T){ const h = TRUCK_H * T.s; return { w: h * TRUCK_ASPECT, h }; }
+
+  function drawBackdrop(T){
+    if(T.oy > 0){
+      // 세로형: 배경 위쪽 하늘색(#071d3f)으로 이어지는 밤하늘 연장
+      const g = ctx.createLinearGradient(0, 0, 0, T.oy + T.dh * 0.02);
+      g.addColorStop(0, '#030b1d');
+      g.addColorStop(1, '#071d3f');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, T.oy + 2);
+    }
+    ctx.drawImage(bgImg, T.ox, T.oy, T.dw, T.dh);
+  }
+
+  // 도로 표면 상태(눈 덮임·바퀴 자국·젖은 반사·제설제 알갱이) — 배경 이미지/벡터 공용
+  function drawRoadEffects(t, L){
+    const roadTop = L.roadTop, roadBot = L.roadBot;
+    const meltFrac = currentRes.melt / 100;
+
+    // 도로 위 눈 덮임 (녹을수록 투명해지고 바퀴 자국이 먼저 드러남)
+    const snowAlpha = clamp(1 - meltFrac * 0.92, 0.06, 0.92);
+    ctx.fillStyle = `rgba(226, 232, 240, ${snowAlpha})`;
+    ctx.fillRect(0, roadTop, W, roadBot - roadTop);
+
+    // 휠패스 바퀴 자국 (통행량 > 0이면 타이어 궤적이 먼저 녹아 보임)
+    if(state.traffic > 0){
+      const trackAlpha = clamp((state.traffic / 1000) * (0.28 + meltFrac * 0.6), 0, 0.88);
+      ctx.fillStyle = `rgba(15, 23, 42, ${trackAlpha})`;
+      for(const lane of [{ c: L.c0, h: L.laneH0 }, { c: L.c1, h: L.laneH1 }]){
+        const th = lane.h * 0.13;
+        ctx.fillRect(0, lane.c - th * 0.55, W, th);
+      }
+    }
+
+    // 젖은 도로 반사광 (잘 녹았을 때)
+    if(meltFrac > 0.45){
+      const sheen = clamp((meltFrac - 0.45) / 0.55, 0, 0.35);
+      ctx.fillStyle = `rgba(147, 197, 253, ${sheen})`;
+      ctx.fillRect(0, roadTop, W, (roadBot - roadTop));
+    }
+
+    // 제설제 알갱이
+    if(state.agent !== 'none' && state.dose > 0){
+      const dots = Math.min(75, Math.round(state.dose * 0.7));
+      for(let i = 0; i < dots; i++){
+        const px = ((i * 97 + 13) % 1000) / 1000 * W;
+        const py = roadTop + 5 + ((i * 53 + 7) % 100) / 100 * (roadBot - roadTop - 10);
+        ctx.beginPath();
+        ctx.arc(px, py, state.agent === 'cacl2' ? 2.1 : 1.7, 0, Math.PI*2);
+        if(state.agent === 'cacl2') ctx.fillStyle = '#fdba74';
+        else if(state.agent === 'wet') ctx.fillStyle = '#c4b5fd';
+        else ctx.fillStyle = '#f8fafc';
+        ctx.fill();
+      }
+      // 발열 용해 은은한 글로우
+      if(currentRes.exo && state.dose >= 15 && meltFrac > 0.25){
+        ctx.fillStyle = `rgba(251, 146, 60, ${0.06 + Math.sin(t*3)*0.025})`;
+        ctx.fillRect(0, roadTop, W, roadBot - roadTop);
+      }
+    }
+  }
+
+  // 에셋이 없을 때의 폴백: 기존 벡터 배경
+  function drawVectorScene(t){
     const coldFrac = clamp((-state.temp) / 25, 0, 1);
     const skyTop = coldFrac > 0.6 ? '#071426' : '#0f2544';
     const skyBot = coldFrac > 0.6 ? '#1e3a5f' : '#335c81';
@@ -457,7 +560,6 @@
     ctx.fillRect(0, horizonY, W, H - horizonY);
 
     // 아스팔트 도로 (멜트율에 따라 검은 아스팔트/젖은 노면/슬러시/눈)
-    const meltFrac = currentRes.melt / 100;
     const roadTop = horizonY + 12;
     const roadBot = H - 22;
 
@@ -478,92 +580,112 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 도로 위 눈 덮임 (녹을수록 투명해지고 바퀴 자국 2줄이 먼저 드러남)
-    const snowAlpha = clamp(1 - meltFrac * 0.92, 0.06, 0.92);
-    ctx.fillStyle = `rgba(226, 232, 240, ${snowAlpha})`;
-    ctx.fillRect(0, roadTop, W, roadBot - roadTop);
-
-    // 휠패스 바퀴 자국 (통행량 > 0이면 타이어 궤적이 먼저 녹아 보임)
-    if(state.traffic > 0){
-      const trackAlpha = clamp((state.traffic / 1000) * (0.28 + meltFrac * 0.6), 0, 0.88);
-      const midY = (roadTop + roadBot) / 2;
-      const laneOffset = (roadBot - roadTop) * 0.24;
-      ctx.fillStyle = `rgba(15, 23, 42, ${trackAlpha})`;
-      for(const ly of [midY - laneOffset - 10, midY - laneOffset + 6, midY + laneOffset - 10, midY + laneOffset + 6]){
-        ctx.fillRect(0, ly, W, 10);
-      }
-    }
-
-    // 젖은 도로 반사광 (잘 녹았을 때)
-    if(meltFrac > 0.45){
-      const sheen = clamp((meltFrac - 0.45) / 0.55, 0, 0.35);
-      ctx.fillStyle = `rgba(147, 197, 253, ${sheen})`;
-      ctx.fillRect(0, roadTop, W, (roadBot - roadTop));
-    }
-
-    // 제설제 알갱이
-    if(state.agent !== 'none' && state.dose > 0){
-      const dots = Math.min(75, Math.round(state.dose * 0.7));
-      for(let i = 0; i < dots; i++){
-        const px = ((i * 97 + 13) % 1000) / 1000 * W;
-        const py = roadTop + 5 + ((i * 53 + 7) % 100) / 100 * (roadBot - roadTop - 10);
-        ctx.beginPath();
-        ctx.arc(px, py, state.agent === 'cacl2' ? 2.1 : 1.7, 0, Math.PI*2);
-        if(state.agent === 'cacl2') ctx.fillStyle = '#fdba74';
-        else if(state.agent === 'wet') ctx.fillStyle = '#c4b5fd';
-        else ctx.fillStyle = '#f8fafc';
-        ctx.fill();
-      }
-      // 발열 용해 은은한 글로우
-      if(currentRes.exo && state.dose >= 15 && meltFrac > 0.25){
-        ctx.fillStyle = `rgba(251, 146, 60, ${0.06 + Math.sin(t*3)*0.025})`;
-        ctx.fillRect(0, roadTop, W, roadBot - roadTop);
-      }
-    }
-
-    return { roadTop, roadBot, horizonY };
+    const L = laneInfoFromRoad(roadTop, (roadTop + roadBot) / 2, roadBot, W / 600);
+    drawRoadEffects(t, L);
+    return L;
   }
 
-  function drawCar(car, roadTop, roadBot){
-    const midY = (roadTop + roadBot) / 2;
-    const laneOffset = (roadBot - roadTop) * 0.24;
-    const cy = car.lane === 0 ? midY - laneOffset : midY + laneOffset;
-    const cw = 46, ch = 18;
-    const dir = car.lane === 0 ? -1 : 1;
+  function drawHeadGlow(hx, hy, vw, vh){
+    // 전조등 렌즈 반짝임
+    const lens = ctx.createRadialGradient(hx, hy, 1, hx, hy, vh * 0.34);
+    lens.addColorStop(0, 'rgba(255,246,205,0.8)');
+    lens.addColorStop(0.35, 'rgba(255,236,170,0.3)');
+    lens.addColorStop(1, 'rgba(255,230,150,0)');
+    ctx.fillStyle = lens;
+    ctx.beginPath(); ctx.arc(hx, hy, vh * 0.34, 0, Math.PI * 2); ctx.fill();
+    // 전방 빛줄기(부채꼴)
+    const beam = ctx.createRadialGradient(hx, hy, 1, hx, hy, vw * 0.42);
+    beam.addColorStop(0, 'rgba(255,240,190,0.32)');
+    beam.addColorStop(0.45, 'rgba(255,232,160,0.11)');
+    beam.addColorStop(1, 'rgba(255,225,140,0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy - vh * 0.05);
+    ctx.lineTo(hx + vw * 0.44, hy + vh * 0.17);
+    ctx.lineTo(hx + vw * 0.44, hy + vh * 0.36);
+    ctx.lineTo(hx, hy + vh * 0.06);
+    ctx.closePath();
+    ctx.fill();
+  }
 
+  function drawVectorCar(v, laneY, dir, laneH){
+    const ch = laneH * 0.34, cw = ch * 2.5;
     ctx.save();
-    ctx.translate(car.x, cy);
+    ctx.translate(v.x, laneY);
     if(dir === -1) ctx.scale(-1, 1);
-
     // 그림자
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(0, ch*0.55, cw*0.48, 5, 0, 0, Math.PI*2);
-    ctx.fill();
-
+    ctx.beginPath(); ctx.ellipse(0, -1, cw*0.48, ch*0.16, 0, 0, Math.PI*2); ctx.fill();
     // 차체
-    ctx.fillStyle = car.color;
-    ctx.beginPath();
-    ctx.roundRect(-cw/2, -ch/2, cw, ch, 5);
-    ctx.fill();
+    ctx.fillStyle = v.color || '#3b82f6';
+    ctx.beginPath(); ctx.roundRect(-cw/2, -ch, cw, ch*0.72, ch*0.18); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.beginPath();
-    ctx.roundRect(-cw*0.26, -ch/2 - 8, cw*0.5, 10, 4);
-    ctx.fill();
-
+    ctx.beginPath(); ctx.roundRect(-cw*0.26, -ch*1.28, cw*0.5, ch*0.44, ch*0.14); ctx.fill();
     // 유리
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-cw*0.2, -ch/2 - 6, cw*0.38, 6);
-
+    ctx.fillRect(-cw*0.2, -ch*1.2, cw*0.38, ch*0.3);
     // 헤드라이트
     ctx.fillStyle = '#fef08a';
-    ctx.fillRect(cw/2 - 3, -3, 3, 6);
-
+    ctx.fillRect(cw/2 - 3, -ch*0.62, 3, ch*0.26);
     // 바퀴
     ctx.fillStyle = '#020617';
-    ctx.beginPath(); ctx.arc(-cw*0.28, ch/2 - 1, 5, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(cw*0.28, ch/2 - 1, 5, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-cw*0.28, -ch*0.1, ch*0.22, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cw*0.28, -ch*0.1, ch*0.22, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
 
+  function drawVehicle(v, t, T, L){
+    const laneY = v.lane === 0 ? L.c0 : L.c1;
+    const laneH = v.lane === 0 ? L.laneH0 : L.laneH1;
+    const dir = v.lane === 0 ? -1 : 1;
+    const isTruck = v.type === 'truck' && truckReady;
+    const isCar = !isTruck && carReady;
+
+    if(!isTruck && !isCar){
+      drawVectorCar(v, laneY, dir, laneH);
+      return;
+    }
+
+    const sz = isTruck ? truckSize(T) : carSize(T);
+    const img = isTruck ? truckImg : carImg;
+    const vw = sz.w, vh = sz.h;
+    const padRatio = isTruck ? 2 / 251 : 2 / 215; // 스프라이트 아래 투명 안전 패딩 비율
+
+    ctx.save();
+    ctx.translate(v.x, laneY + vh * padRatio);
+    if(dir === -1) ctx.scale(-1, 1);
+
+    // 도로 위 그림자
+    const sh = ctx.createRadialGradient(0, 0, 1, 0, 0, vw * 0.52);
+    sh.addColorStop(0, 'rgba(2,6,23,0.6)');
+    sh.addColorStop(0.65, 'rgba(2,6,23,0.28)');
+    sh.addColorStop(1, 'rgba(2,6,23,0)');
+    ctx.save();
+    ctx.translate(0, -vh * 0.02);
+    ctx.scale(1, Math.max(0.12, (vh * 0.085) / (vw * 0.52)));
+    ctx.fillStyle = sh;
+    ctx.beginPath(); ctx.arc(0, 0, vw * 0.52, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.drawImage(img, -vw / 2, -vh, vw, vh);
+
+    // 어두운 배경에서 살아나는 빛(가산 합성)
+    ctx.globalCompositeOperation = 'lighter';
+    if(isTruck){
+      // 지붕 경광등 깜빡임
+      const blink = 0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.sin(t * 7), 2);
+      const bx = vw * 0.022, by = -vh * 0.935, bRad = vh * 0.55;
+      const bGlow = ctx.createRadialGradient(bx, by, 1, bx, by, bRad);
+      bGlow.addColorStop(0, `rgba(255,190,70,${0.72 * blink})`);
+      bGlow.addColorStop(0.35, `rgba(255,170,50,${0.28 * blink})`);
+      bGlow.addColorStop(1, 'rgba(255,170,50,0)');
+      ctx.fillStyle = bGlow;
+      ctx.beginPath(); ctx.arc(bx, by, bRad, 0, Math.PI * 2); ctx.fill();
+      drawHeadGlow(vw * 0.32, -vh * 0.52, vw * 0.7, vh);
+    } else {
+      drawHeadGlow(vw * 0.42, -vh * 0.52, vw, vh);
+    }
+    ctx.globalCompositeOperation = 'source-over';
     ctx.restore();
   }
 
@@ -636,6 +758,20 @@
     ctx.restore();
   }
 
+  // 로드 직후 제설차와 승용차가 한눈에 보이도록 초기 배치
+  function seedTraffic(){
+    const T0 = bgTransform();
+    cars.length = 0;
+    if(truckReady){
+      cars.push({ type:'truck', lane: 0, x: W * 0.62, v: -(190 + Math.random()*20) * T0.s, dir: -1 });
+    }
+    if(carReady){
+      cars.push({ type:'car', lane: 1, x: W * 0.22, v: (235 + Math.random()*30) * T0.s, dir: 1, color:'#3b82f6' });
+      cars.push({ type:'car', lane: 1, x: W * 0.80, v: (225 + Math.random()*30) * T0.s, dir: 1, color:'#e2e8f0' });
+      if(!truckReady) cars.push({ type:'car', lane: 0, x: W * 0.95, v: -(250 + Math.random()*30) * T0.s, dir: -1, color:'#ef4444' });
+    }
+  }
+
   let last = performance.now();
   function tick(now){
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -656,42 +792,113 @@
       if(ion.y < 0 || ion.y > 1) ion.vy *= -1;
     }
 
+    const T = bgTransform();
+    const cs = carSize(T), ts = truckSize(T);
+
+    if(!seeded && (carReady || truckReady)){ seedTraffic(); seeded = true; }
+    if(seeded && !truckReady && truckImg.complete === false){ /* 대기 */ }
+
     // 차량 스폰
     if(state.traffic > 0){
       const interval = clamp(360 / state.traffic, 0.28, 3.2);
       spawnTimer += dt;
-      if(spawnTimer >= interval && cars.length < 14){
+      const maxCars = clamp(Math.round(W / (cs.w * 1.15)), 3, 14);
+      if(spawnTimer >= interval && cars.length < maxCars){
         spawnTimer = 0;
+        spawnCount++;
         const lane = Math.random() < 0.5 ? 0 : 1;
-        cars.push({
-          lane,
-          x: lane === 0 ? W + 30 : -30,
-          v: (lane === 0 ? -1 : 1) * (95 + Math.random()*55),
-          color: ['#ef4444','#3b82f6','#10b981','#f59e0b','#e2e8f0','#8b5cf6'][Math.floor(Math.random()*6)]
-        });
+        const dir = lane === 0 ? -1 : 1;
+        // 5대에 1대는 제설차(에셋 로드 시). 같은 차선에 제설차가 이미 있으면 승용차로 대체
+        let makeTruck = truckReady && (spawnCount % 5 === 0);
+        if(makeTruck){
+          for(const c of cars){ if(c.type === 'truck' && c.lane === lane){ makeTruck = false; break; } }
+        }
+        if(makeTruck){
+          cars.push({
+            type: 'truck', lane, dir,
+            x: dir === 1 ? -ts.w / 2 - 10 : W + ts.w / 2 + 10,
+            v: dir * (185 + Math.random() * 45) * T.s
+          });
+        } else if(carReady || !truckReady){
+          cars.push({
+            type: 'car', lane, dir,
+            x: dir === 1 ? -cs.w / 2 - 10 : W + cs.w / 2 + 10,
+            v: dir * (215 + Math.random() * 110) * T.s,
+            color: ['#ef4444','#3b82f6','#10b981','#f59e0b','#e2e8f0','#8b5cf6'][Math.floor(Math.random()*6)]
+          });
+        }
       }
     }
 
-    const { roadTop, roadBot } = drawSkyAndRoad(t);
+    // 배경 + 도로 표면
+    let L;
+    if(bgReady){
+      drawBackdrop(T);
+      L = laneInfo(T);
+      drawRoadEffects(t, L);
+    } else {
+      L = drawVectorScene(t);
+    }
 
-    // 차량 이동 및 물보라
+    // 차량 이동 + 그리기 + 물보라
     for(let i = cars.length - 1; i >= 0; i--){
       const c = cars[i];
       c.x += c.v * dt;
-      drawCar(c, roadTop, roadBot);
+      const isTruck = c.type === 'truck' && truckReady;
+      const sz = isTruck ? ts : cs;
+      const dir = c.lane === 0 ? -1 : 1;
+      const laneY = c.lane === 0 ? L.c0 : L.c1;
+      drawVehicle(c, t, T, L);
       if(currentRes.melt > 25 && Math.random() < 0.35){
-        const midY = (roadTop + roadBot) / 2;
-        const laneOffset = (roadBot - roadTop) * 0.24;
-        const cy = c.lane === 0 ? midY - laneOffset : midY + laneOffset;
+        const rearX = c.x - dir * sz.w * 0.24;
         splashes.push({
-          x: c.x + (c.lane === 0 ? 18 : -18),
-          y: cy + 6,
-          vx: (c.lane === 0 ? 1 : -1) * (25 + Math.random()*30),
+          x: rearX,
+          y: laneY - 2,
+          vx: -dir * (25 + Math.random()*30) * clamp(T.s, 0.6, 1.5),
           vy: -12 - Math.random()*18,
-          life: 0.45
+          life: 0.45,
+          r: 1.1 + 1.1 * clamp(T.s, 0.5, 1.5)
         });
       }
-      if(c.x < -60 || c.x > W + 60) cars.splice(i, 1);
+      const margin = sz.w / 2 + 16;
+      if(c.x < -margin || c.x > W + margin) cars.splice(i, 1);
+    }
+
+    // 제설차 뒤쪽 살포기에서 떨어지는 제설제 알갱이
+    if(state.agent !== 'none' && state.dose > 0 && truckReady){
+      const rate = clamp(state.dose / 90, 0.25, 1.4);
+      for(const c of cars){
+        if(c.type !== 'truck') continue;
+        const dir = c.lane === 0 ? -1 : 1;
+        const laneY = c.lane === 0 ? L.c0 : L.c1;
+        const rearX = c.x - dir * ts.w * 0.43;
+        saltTimer += dt;
+        while(saltTimer > 0.055 / rate){
+          saltTimer -= 0.055 / rate;
+          saltBits.push({
+            x: rearX + (Math.random() - 0.5) * ts.w * 0.05,
+            y: laneY - ts.h * (0.10 + Math.random() * 0.08),
+            vx: -dir * (6 + Math.random() * 14) * T.s,
+            vy: (10 + Math.random() * 28) * T.s,
+            life: 0.55 + Math.random() * 0.35,
+            r: (0.9 + Math.random() * 1.1) * clamp(T.s * 1.4, 0.6, 1.8)
+          });
+          if(saltBits.length > 220) saltBits.shift();
+        }
+      }
+    }
+    for(let i = saltBits.length - 1; i >= 0; i--){
+      const p = saltBits[i];
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 40 * T.s * dt;
+      const a = clamp(p.life / 0.35, 0, 1);
+      if(state.agent === 'cacl2') ctx.fillStyle = `rgba(253,186,116,${a})`;
+      else if(state.agent === 'wet') ctx.fillStyle = `rgba(196,181,253,${a})`;
+      else ctx.fillStyle = `rgba(248,250,252,${a})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+      if(p.life <= 0) saltBits.splice(i, 1);
     }
 
     // 물보라
@@ -703,12 +910,13 @@
       p.vy += 65 * dt;
       ctx.fillStyle = `rgba(186,230,253,${clamp(p.life*2, 0, 0.7)})`;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 1.8, 0, Math.PI*2);
+      ctx.arc(p.x, p.y, p.r || 1.8, 0, Math.PI*2);
       ctx.fill();
       if(p.life <= 0) splashes.splice(i, 1);
     }
 
     // 눈송이
+    const flakeScale = clamp(H / 300, 0.8, 1.45);
     for(const f of flakes){
       f.y += f.s * dt;
       f.x += f.drift * dt;
@@ -717,7 +925,7 @@
       if(f.x > 1) f.x = 0;
       ctx.fillStyle = 'rgba(255,255,255,0.82)';
       ctx.beginPath();
-      ctx.arc(f.x * W, f.y * H, f.r, 0, Math.PI*2);
+      ctx.arc(f.x * W, f.y * H, f.r * flakeScale, 0, Math.PI*2);
       ctx.fill();
     }
 
